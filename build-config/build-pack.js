@@ -312,6 +312,7 @@ if (params.target == 'mac' && params.local == 'true') {
   macOptions.mac.identity = process.env.CSC_NAME || 'Apple Development:'
   macOptions.mac.forceCodeSigning = true
   macOptions.mac.notarize = false
+  macOptions.dmg.sign = true
 }
 
 if (params.target == null) throw new Error('Missing target')

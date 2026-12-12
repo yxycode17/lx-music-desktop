@@ -45,7 +45,7 @@ npm ci
 npm run pack:mac:local
 ```
 
-该命令按当前 Node.js 架构构建，在 `build/` 生成 DMG。应用使用本机开发证书签名，找不到匹配身份时会停止打包。DMG 本身不签名，也不提交 Apple 公证。
+该命令按当前 Node.js 架构构建，在 `build/` 生成 DMG。文件名包含应用名、上游版本号和架构，例如 `LX Music Accessible-2.12.7-arm64.dmg`。应用和 DMG 均使用本机开发证书签名，找不到匹配身份时会停止打包。本地构建不提交 Apple 公证。
 
 如果有多个签名身份，可用 `security find-identity -v -p codesigning` 查看证书，再用 `CSC_NAME="证书的 SHA-1 指纹" npm run pack:mac:local` 指定。请勿向仓库提交私钥、证书或密码。
 
