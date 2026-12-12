@@ -311,6 +311,12 @@ if (params.target == 'mac' && params.local == 'true') {
   if (process.env.LX_ELECTRON_DIST) options.electronDist = process.env.LX_ELECTRON_DIST
   macOptions.mac.identity = process.env.CSC_NAME || 'Apple Development:'
   macOptions.mac.forceCodeSigning = true
+  // 资源随所属框架或应用一起封签。保留无扩展名的可执行文件（如 Resources/ShipIt）。
+  macOptions.mac.signIgnore = [
+    '\\.(?:pak|nib|dat|bin|asar|icns)$',
+    // 当前 Electron 的版本化框架通过这些符号链接重复暴露同一份代码。
+    '/Frameworks/([^/]+)\\.framework/(?:Versions/Current/|Resources/|Helpers/|Libraries/|\\1$)',
+  ]
   macOptions.mac.notarize = false
   macOptions.dmg.sign = true
 }
