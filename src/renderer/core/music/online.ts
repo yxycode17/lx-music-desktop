@@ -1,3 +1,4 @@
+import { createAttempt, providerName, checkAttempt, type Attempt } from './providers'
 import { updateListMusics } from '@renderer/store/list/action'
 import { appSetting } from '@renderer/store/setting'
 import {
@@ -38,28 +39,31 @@ export const setPic = (datas: {
  */
 
 
-export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSource = true, onToggleSource = () => {} }: {
+export const getMusicUrl = async({ musicInfo, quality, attempt = createAttempt(), isRefresh, allowToggleSource = true, onToggleSource = () => {} }: {
   musicInfo: LX.Music.MusicInfoOnline
+  attempt?: Attempt
   quality?: LX.Quality
   isRefresh: boolean
   allowToggleSource?: boolean
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
 }): Promise<string> => {
-  // if (!musicInfo._types[type]) {
-  //   // 兼容旧版酷我源搜索列表过滤128k音质的bug
-  //   if (!(musicInfo.source == 'kw' && type == '128k')) throw new Error('该歌曲没有可播放的音频')
-
-  //   // return Promise.reject(new Error('该歌曲没有可播放的音频'))
-  // }
+  checkAttempt(attempt)
   const targetQuality = quality ?? getPlayQuality(appSetting['player.playQuality'], musicInfo)
-  const cachedUrl = await getStoreMusicUrl(musicInfo, targetQuality)
-  if (cachedUrl && !isRefresh) return cachedUrl
-
-  return handleGetOnlineMusicUrl({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource }).then(({ url, quality: targetQuality, musicInfo: targetMusicInfo, isFromCache }) => {
-    if (targetMusicInfo.id != musicInfo.id && !isFromCache) void saveMusicUrl(targetMusicInfo, targetQuality, url)
-    void saveMusicUrl(musicInfo, targetQuality, url)
-    return url
-  })
+  if (!isRefresh && !attempt.tried.size) {
+    const cachedUrl = await getStoreMusicUrl(musicInfo, targetQuality, attempt.primary)
+    if (cachedUrl) {
+      checkAttempt(attempt)
+      attempt.current = attempt.primary
+      attempt.name = providerName(attempt.primary)
+      return cachedUrl
+    }
+  }
+  const result = await handleGetOnlineMusicUrl({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource, attempt })
+  // 备用地址不能覆盖首选源缓存，否则下次手动播放会跳过首选源。
+  if (!result.isFromCache && attempt.current == attempt.primary) {
+    void saveMusicUrl(result.musicInfo, result.quality, result.url, attempt.primary)
+  }
+  return result.url
 }
 
 export const getPicUrl = async({ musicInfo, listId, isRefresh, allowToggleSource = true, onToggleSource = () => {} }: {

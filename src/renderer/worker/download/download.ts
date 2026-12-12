@@ -41,11 +41,10 @@ export const createDownloadTasks = (
   list: LX.Music.MusicInfoOnline[],
   quality: LX.Quality,
   fileNameFormat: string,
-  qualityList: LX.QualityList,
   listId?: string,
 ): LX.Download.ListItem[] => {
   return list.map(musicInfo => {
-    return createDownloadInfo(musicInfo, quality, fileNameFormat, qualityList, listId)
+    return createDownloadInfo(musicInfo, quality, fileNameFormat, listId)
   }).filter(task => task)
   // commit('addTasks', { list: taskList, addMusicLocationType: rootState.setting.list.addMusicLocationType })
   // let result = getStartTask(downloadList, DOWNLOAD_STATUS, rootState.setting.download.maxDownloadNum)
@@ -154,7 +153,7 @@ const createTask = async(downloadInfo: LX.Download.ListItem, savePath: string, s
         })
         return
       }
-      if (err.code == 'ENOTFOUND') {
+      if (['ENOTFOUND', 'ECONNREFUSED', 'ETIMEDOUT'].includes(err.code ?? '')) {
         sendAction(downloadInfo.id, { action: 'refreshUrl' })
       } else {
         console.log('Download failed, Attempting Retry')
@@ -164,39 +163,8 @@ const createTask = async(downloadInfo: LX.Download.ListItem, savePath: string, s
       }
     },
     onFail(response) {
-      let retryNum = tryNum.get(downloadInfo.id) ?? 0
-      tryNum.set(downloadInfo.id, ++retryNum)
-      if (retryNum > 2) {
-        if (response.statusCode) {
-          sendAction(downloadInfo.id, {
-            action: 'error',
-            data: {
-              error: 'download_status_error_response',
-              message: String(response.statusCode),
-            },
-          })
-        } else {
-          sendAction(downloadInfo.id, {
-            action: 'error',
-            data: {},
-          })
-        }
-        return
-      }
-      switch (response.statusCode) {
-        case 401:
-        case 403:
-        case 410:
-          sendAction(downloadInfo.id, { action: 'refreshUrl' })
-          // commit('onError', { downloadInfo, errorMsg: '链接失效' })
-          // refreshUrl.call(_this, commit, downloadInfo, rootState.setting.download.isUseOtherSource)
-          break
-        default:
-          void dls.get(downloadInfo.id)?.start()
-          console.log('正在重试')
-          // commit('setStatusText', { downloadInfo, text: '正在重试' })
-          break
-      }
+      // 地址不可用时由任务的尝试记录决定下一步，避免反复请求失效地址。
+      sendAction(downloadInfo.id, { action: 'refreshUrl' })
     },
     onStart() {
       sendAction(downloadInfo.id, { action: 'start' })
@@ -228,6 +196,7 @@ export const updateUrl = (id: string, url: string) => {
   const task = tasks.get(id)
   if (!task) return
   task.metadata.url = url
+  tryNum.set(id, 0)
   // commit('setStatusText', { downloadInfo, text: '链接刷新成功' })
   const dl = dls.get(id)
   if (!dl) return

@@ -22,7 +22,7 @@ const useKeyEvent = ({ listRef, handleSelectAllData }) => {
     keyEvent.isModDown &&= false
   }
   const handle_key_mod_a_down = ({ event }) => {
-    if (event.target.tagName == 'INPUT' || document.activeElement != listRef.value?.$el) return
+    if (event.target.tagName == 'INPUT' || !listRef.value?.contains(document.activeElement)) return
     event.preventDefault()
     if (event.repeat) return
     keyEvent.isModDown = false

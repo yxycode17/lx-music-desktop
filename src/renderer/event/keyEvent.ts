@@ -23,7 +23,10 @@ export const registerKeyEvent = () => {
     window.app_event.keyDown({ event, keys, key, eventKey, type })
     // console.log(event, key)
     // console.log(key, eventKey, type, event, keys)
-    if (window.lx.isEditingHotKey || (isEditing && type == 'down') || event?.lx_handled) return
+    const navigation = window.lx.appHotKeyConfig.local.keys[key]?.action.startsWith('common_nav_')
+    if (window.lx.isEditingHotKey || event?.lx_handled) return
+    if (isEditing && type == 'down' && !(navigation && (event?.metaKey || event?.ctrlKey || event?.altKey))) return
+    if (navigation && event?.repeat) return
     if (event && window.lx.appHotKeyConfig.local.enable && window.lx.appHotKeyConfig.local.keys[key] && (key != 'escape' || !((event.target as HTMLElement).classList.contains('ignore-esc')))) {
       // console.log(key, eventKey, type, keys, isEditing)
       event.preventDefault()

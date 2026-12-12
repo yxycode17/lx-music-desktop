@@ -1,3 +1,4 @@
+import { type Attempt } from './providers'
 import { getDownloadFilePath } from '@renderer/utils/music'
 
 import {
@@ -8,7 +9,8 @@ import {
 import { buildLyricInfo, getCachedLyricInfo } from './utils'
 import { buildSavePath } from '@renderer/store/download/utils'
 
-export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {} }: {
+export const getMusicUrl = async({ attempt, musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {} }: {
+  attempt?: Attempt
   musicInfo: LX.Download.ListItem
   isRefresh: boolean
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
@@ -16,10 +18,13 @@ export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = tru
 }): Promise<string> => {
   if (!isRefresh) {
     const path = await getDownloadFilePath(musicInfo, buildSavePath(musicInfo))
-    if (path) return path
+    if (path) {
+      if (attempt) attempt.name = musicInfo.metadata.apiName ?? ''
+      return path
+    }
   }
 
-  return getOnlineMusicUrl({ musicInfo: musicInfo.metadata.musicInfo, isRefresh, onToggleSource, allowToggleSource })
+  return getOnlineMusicUrl({ attempt, musicInfo: musicInfo.metadata.musicInfo, isRefresh, onToggleSource, allowToggleSource })
 }
 
 export const getPicUrl = async({ musicInfo, isRefresh, listId, onToggleSource = () => {} }: {

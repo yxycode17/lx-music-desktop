@@ -3,6 +3,7 @@ import migrateSetting from '@common/utils/migrateSetting'
 import getStore from '@main/utils/store'
 import { STORE_NAMES, URL_SCHEME_RXP } from '@common/constants'
 import defaultSetting from '@common/defaultSetting'
+import { navigationHotKeys } from '@common/hotKey'
 import defaultHotKey from '@common/defaultHotKey'
 import { migrateDataJson, migrateHotKey, migrateUserApi, parseDataFile } from './migrate'
 import { nativeTheme, powerSaveBlocker } from 'electron'
@@ -181,6 +182,17 @@ export const initHotKey = async() => {
 
     electronStore_hotKey.set('local', localConfig)
     electronStore_hotKey.set('global', globalConfig)
+  }
+
+  // 只为旧配置补一次默认键，保留冲突的绑定和用户主动清除的快捷键。
+  if (!electronStore_hotKey.get('navigationKeysAdded')) {
+    localConfig ??= structuredClone(defaultHotKey.local)
+    for (const { key, binding } of navigationHotKeys) {
+      if (localConfig.keys[key] || globalConfig?.keys[key]) continue
+      if (!Object.values(localConfig.keys).some(item => item.action == binding.action)) localConfig.keys[key] = binding
+    }
+    electronStore_hotKey.set('local', localConfig)
+    electronStore_hotKey.set('navigationKeysAdded', true)
   }
 
   return {

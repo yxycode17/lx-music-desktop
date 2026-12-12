@@ -124,3 +124,13 @@ for (const type of Object.keys(hotKey) as Array<keyof typeof hotKey>) {
 export const HOTKEY_COMMON = hotKey.common
 export const HOTKEY_PLAYER = hotKey.player
 export const HOTKEY_DESKTOP_LYRIC = hotKey.desktop_lyric
+
+export const navigationHotKeys = ['Search', 'SongList', 'Leaderboard', 'List', 'Download', 'Setting'].map((page, index) => ({
+  page,
+  key: process.platform == 'darwin' && page == 'Setting' ? 'mod+,' : `mod+${index + 1}`,
+  binding: {
+    type: HOTKEY_COMMON.focusSearchInput.type,
+    name: 'common_nav_' + page,
+    action: 'common_nav_' + page,
+  },
+}))

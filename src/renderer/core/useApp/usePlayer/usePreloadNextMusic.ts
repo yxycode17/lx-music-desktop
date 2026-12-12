@@ -4,6 +4,7 @@ import { playProgress } from '@renderer/store/player/playProgress'
 import { musicInfo } from '@renderer/store/player/state'
 // import { getList } from '@renderer/store/utils'
 import { getNextPlayMusicInfo, resetRandomNextMusicInfo } from '@renderer/core/player'
+import { createAttempt } from '@renderer/core/music/providers'
 import { getMusicUrl } from '@renderer/core/music'
 import { appSetting } from '@renderer/store/setting'
 
@@ -63,12 +64,13 @@ const preloadNextMusicUrl = async(curTime: number) => {
   const info = await getNextPlayMusicInfo()
   if (info) {
     preloadMusicInfo.info = info
-    const url = await getMusicUrl({ musicInfo: info.musicInfo }).catch(() => '')
+    const attempt = createAttempt()
+    const url = await getMusicUrl({ attempt, musicInfo: info.musicInfo }).catch(() => '')
     if (url) {
       console.log('preload url', url)
       const result = await checkMusicUrl(url)
       if (!result) {
-        const url = await getMusicUrl({ musicInfo: info.musicInfo, isRefresh: true }).catch(() => '')
+        const url = await getMusicUrl({ attempt, musicInfo: info.musicInfo, isRefresh: true }).catch(() => '')
         void checkMusicUrl(url)
         console.log('preload url refresh', url)
       }

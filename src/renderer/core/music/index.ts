@@ -1,3 +1,4 @@
+import { type Attempt } from './providers'
 // if (targetSong.key) { // 如果是已下载的歌曲
 //   const filePath = path.join(appSetting['download.savePath'], targetSong.metadata.fileName)
 //   // console.log(filePath)
@@ -19,13 +20,14 @@ import {
 } from './local'
 
 
-export const getMusicUrl = async({
+export const getMusicUrl = async({ attempt,
   musicInfo,
   quality,
   isRefresh = false,
   onToggleSource,
   allowToggleSource,
 }: {
+  attempt?: Attempt
   musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   isRefresh?: boolean
   quality?: LX.Quality
@@ -33,11 +35,11 @@ export const getMusicUrl = async({
   allowToggleSource?: boolean
 }): Promise<string> => {
   if ('progress' in musicInfo) {
-    return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource })
+    return getDownloadMusicUrl({ attempt, musicInfo, isRefresh, onToggleSource, allowToggleSource })
   } else if (musicInfo.source == 'local') {
-    return getLocalMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource })
+    return getLocalMusicUrl({ attempt, musicInfo, isRefresh, onToggleSource, allowToggleSource })
   } else {
-    return getOnlineMusicUrl({ musicInfo, isRefresh, quality, onToggleSource, allowToggleSource })
+    return getOnlineMusicUrl({ attempt, musicInfo, isRefresh, quality, onToggleSource, allowToggleSource })
   }
 }
 

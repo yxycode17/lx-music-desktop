@@ -1,60 +1,48 @@
 <template>
   <div :class="$style.download">
-    <div :class="$style.header">
-      <base-tab v-model="activeTab" :class="$style.tab" :list="tabs" />
+    <div ref="header" :class="$style.header">
+      <base-tab v-model="activeTab" :aria-label="$t('download_tasks')" :class="$style.tab" :list="tabs" />
     </div>
     <div :class="$style.content">
-      <div class="thead" :class="$style.thead">
-        <table>
+      <div v-if="list.length" ref="dom_listContent" class="scroll" :class="$style.scroller">
+        <table ref="listRef" :class="$style.tasks" :aria-label="$t('download_tasks')">
           <thead>
             <tr>
-              <th class="num" style="width: 5%;">#</th>
-              <th class="nobreak">{{ $t('music_name') }}</th>
-              <th class="nobreak" style="width: 20%;">{{ $t('download__progress') }}</th>
-              <th class="nobreak" style="width: 22%;">{{ $t('download__status') }}</th>
-              <th class="nobreak" style="width: 10%;">{{ $t('download__quality') }}</th>
-              <th class="nobreak" style="width: 13%;">{{ $t('action') }}</th>
+              <th scope="col" style="width: 3em;">#</th>
+              <th scope="col">{{ $t('music_name') }}</th>
+              <th scope="col" style="width: 7em;">{{ $t('download__quality') }}</th>
+              <th scope="col" style="width: 9em;">{{ $t('setting__basic_source') }}</th>
+              <th scope="col" style="width: 10em;">{{ $t('download__progress') }}</th>
+              <th scope="col" style="width: 10em;">{{ $t('download__status') }}</th>
+              <th scope="col" style="width: 14em;">{{ $t('action') }}</th>
             </tr>
           </thead>
+          <tbody @keydown="navigateResults">
+            <tr
+              v-for="(item, index) in list" :key="item.id" :style="{ height: listItemHeight + 'px' }"
+              :class="{ [$style.active]: playTaskId == item.id || selectedList.includes(item) || rightClickSelectedIndex == index }"
+              :aria-current="playTaskId == item.id || undefined"
+              @click="handleListItemClick($event, index)" @contextmenu.prevent="handleListItemRightClick($event, index)"
+            >
+              <td>{{ index + 1 }}</td>
+              <th scope="row">
+                <button v-if="item.isComplate" type="button" :aria-label="$t('list__play') + ' ' + getName(item)" @click.stop="handlePlayMusic(index)">{{ getName(item) }}</button>
+                <span v-else class="select">{{ getName(item) }}</span>
+              </th>
+              <td>{{ getTypeName(item.metadata.quality) }}</td>
+              <td>{{ item.metadata.apiName || '—' }}</td>
+              <td>{{ item.progress }}%<span v-if="item.status == downloadStatus.RUN && item.speed"> · {{ item.speed }}/s</span></td>
+              <td :title="item.statusText">{{ item.statusText }}</td>
+              <td @click.stop>
+                <button
+                  v-for="action in taskActions(item)" :key="action.key" type="button" :aria-label="action.label + ' ' + getName(item)"
+                  @click="handleListBtnClick({ action: action.id, index })"
+                >{{ action.label }}</button>
+                <button type="button" aria-haspopup="menu" :aria-label="$t('task_more') + ' ' + getName(item)" @click="openMenu($event, index)">···</button>
+              </td>
+            </tr>
+          </tbody>
         </table>
-      </div>
-      <div v-if="list.length" ref="dom_listContent" :class="$style.content">
-        <base-virtualized-list
-          ref="listRef" v-slot="{ item, index }" :list="list" key-name="id" :item-height="listItemHeight"
-          container-class="scroll" content-class="list"
-        >
-          <div
-            class="list-item"
-            :class="[{[$style.active]: playTaskId == item.id }, { selected: rightClickSelectedIndex == index }, { active: selectedList.includes(item) }]"
-            @click="handleListItemClick($event, index)" @contextmenu="handleListItemRightClick($event, index)"
-          >
-            <div class="list-item-cell no-select" :class="$style.num" style="flex: 0 0 5%;">
-              <transition name="play-active">
-                <div v-if="playTaskId == item.id" :class="$style.playIcon">
-                  <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="50%" viewBox="0 0 512 512" space="preserve">
-                    <use xlink:href="#icon-play-outline" />
-                  </svg>
-                </div>
-                <div v-else class="num">{{ index + 1 }}</div>
-              </transition>
-            </div>
-            <div class="list-item-cell auto name">
-              <span class="select name" :aria-label="getName(item)">{{ getName(item) }}</span>
-            </div>
-            <div class="list-item-cell" style="flex: 0 0 20%;">{{ item.progress }}%<span v-if="item.status == downloadStatus.RUN && item.speed"> - {{ item.speed }}/s</span></div>
-            <div class="list-item-cell" style="flex: 0 0 22%;" :aria-label="item.statusText">{{ item.statusText }}</div>
-            <div class="list-item-cell" style="flex: 0 0 10%;">{{ getTypeName(item.metadata.quality) }}</div>
-            <div class="list-item-cell" style="flex: 0 0 13%; padding-left: 0; padding-right: 0;">
-              <material-list-buttons
-                :index="index" :download-btn="false" :file-btn="item.status != downloadStatus.ERROR" remove-btn="remove-btn"
-                :start-btn="!item.isComplate && item.status != downloadStatus.WAITING && (item.status != downloadStatus.RUN)"
-                :pause-btn="!item.isComplate && (item.status == downloadStatus.RUN || item.status == downloadStatus.WAITING)"
-                :list-add-btn="false" :play-btn="item.status == downloadStatus.COMPLETED"
-                :search-btn="item.status == downloadStatus.ERROR" @btn-click="handleListBtnClick"
-              />
-            </div>
-          </div>
-        </base-virtualized-list>
       </div>
       <div v-else :class="$style.noItem">
         <p v-text="$t('no_item')" />
@@ -70,7 +58,8 @@
 <script>
 // import { checkPath, openDirInExplorer, openUrl } from '@common/utils/electron'
 
-import { ref } from '@common/utils/vueTools'
+import { navigateResults } from '../Search/useResults'
+import { nextTick, ref, watch } from '@common/utils/vueTools'
 import useListInfo from './useListInfo'
 import useList from './useList'
 import useTab from './useTab'
@@ -85,6 +74,7 @@ import { formatMusicName } from '@renderer/utils'
 export default {
   name: 'Download',
   setup() {
+    const header = ref()
     const listRef = ref()
     const { tabs, activeTab } = useTab()
 
@@ -174,6 +164,27 @@ export default {
       rightClickSelectedIndex.value = index
       showMenu(event, list.value[index], index)
     }
+    const openMenu = (event, index) => {
+      const rect = event.currentTarget.getBoundingClientRect()
+      handleListItemRightClick({ pageX: rect.left, pageY: rect.bottom }, index)
+    }
+    const taskActions = item => {
+      const running = item.status == downloadStatus.RUN || item.status == downloadStatus.WAITING
+      const actions = item.isComplate ? [] : [running ? 'pause' : 'start']
+      actions.push(item.status == downloadStatus.ERROR ? 'search' : 'file', 'remove')
+      return actions.map((id, key) => ({ key, id, label: window.i18n.t('list__' + id) }))
+    }
+    watch(() => list.value.map(item => item.id), () => {
+      const row = document.activeElement?.closest('tr')
+      if (!row || !listRef.value?.contains(row)) return
+      const index = row.sectionRowIndex
+      void nextTick(() => {
+        if (row.isConnected || document.activeElement != document.body) return
+        const target = listRef.value?.tBodies[0].rows[Math.min(index, list.value.length - 1)]
+        const control = target?.querySelector('button') ?? header.value?.querySelector('[aria-selected=true]')
+        control?.focus()
+      })
+    })
     const handleMenuClick = (action) => {
       let index = rightClickSelectedIndex.value
       rightClickSelectedIndex.value = -1
@@ -210,6 +221,11 @@ export default {
       return quality == 'flac24bit' ? 'FLAC Hires' : quality?.toUpperCase()
     }
     return {
+      header,
+      navigateResults,
+      taskActions,
+      openMenu,
+      handlePlayMusic,
       listRef,
       list,
       downloadStatus,
@@ -253,31 +269,49 @@ export default {
   display: flex;
   flex-flow: column nowrap;
 
-  :global(.list-item) {
-    &.active {
-      color: var(--color-button-font);
-    }
-  }
 }
-.num {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
+.scroller {
+  min-height: 0;
+  overflow: auto;
 }
-.playIcon {
-  position: absolute;
-  left: 0;
-  top: 0;
+.tasks {
   width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  color: var(--color-button-font);
-  opacity: .7;
+  min-width: 68em;
+  table-layout: fixed;
+  font-size: 12px;
+  line-height: 1.5;
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-content-background);
+  }
+  td, th {
+    padding: 4px;
+    text-align: left;
+    vertical-align: middle;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: normal;
+  }
+  thead th { padding-block: 8px; color: var(--color-font-label); }
+  tbody tr:hover, tbody tr:focus-within, .active { background: var(--color-primary-background-hover); }
+  button {
+    color: inherit;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 3px;
+    max-width: 100%;
+    .mixin-ellipsis-1();
+    &:hover { text-decoration: underline; }
+  }
+  td:last-child {
+    white-space: normal;
+    overflow: visible;
+    button { color: var(--color-button-font); }
+  }
 }
 
 .content {

@@ -25,6 +25,7 @@ const defaultSetting: LX.AppSetting = {
 
   'player.startupAutoPlay': false,
   'player.togglePlayMethod': 'listLoop',
+  'player.autoSwitchUserApi': true,
   'player.playQuality': '128k',
   'player.isShowTaskProgess': true,
   'player.isShowStatusBarLyric': false,
@@ -125,6 +126,7 @@ const defaultSetting: LX.AppSetting = {
   'download.isEmbedLyricLx': true,
   'download.isEmbedLyricT': false,
   'download.isEmbedLyricR': false,
+  'download.autoSwitchUserApi': true,
   'download.isUseOtherSource': false,
 
   'search.isShowHotSearch': false,

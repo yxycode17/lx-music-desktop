@@ -40,6 +40,8 @@ dd
       v-for="item in playQualityList" :id="`setting_play_quality_${item}`" :key="item"
       name="setting_play_quality" need :model-value="appSetting['player.playQuality']" :value="item" :label="item"
       @update:model-value="updateSetting({'player.playQuality': $event})")
+  div
+    base-checkbox(id="setting_player_auto_api" :model-value="appSetting['player.autoSwitchUserApi']" :label="$t('user_api_fallback')" @update:model-value="updateSetting({'player.autoSwitchUserApi': $event})")
 
 dd(:aria-label="$t('setting__play_mediaDevice_title')")
   h3#play_mediaDevice {{ $t('setting__play_mediaDevice') }}

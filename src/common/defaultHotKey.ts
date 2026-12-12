@@ -1,8 +1,9 @@
-import { HOTKEY_PLAYER, HOTKEY_COMMON, HOTKEY_DESKTOP_LYRIC } from './hotKey'
+import { navigationHotKeys, HOTKEY_PLAYER, HOTKEY_COMMON, HOTKEY_DESKTOP_LYRIC } from './hotKey'
 
 const local: LX.HotKeyConfig = {
   enable: true,
   keys: {
+    ...Object.fromEntries(navigationHotKeys.map(({ key, binding }) => [key, binding])),
     'mod+f5': {
       type: HOTKEY_PLAYER.toggle_play.type,
       name: HOTKEY_PLAYER.toggle_play.name,

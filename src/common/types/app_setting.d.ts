@@ -93,6 +93,9 @@ declare global {
        */
       'player.togglePlayMethod': 'listLoop' | 'random' | 'list' | 'singleLoop' | 'none'
 
+      /** 播放获取地址失败时依次尝试其他自定义源 */
+      'player.autoSwitchUserApi': boolean
+
       /**
        * 优先播放的音质
        */
@@ -574,6 +577,9 @@ declare global {
        * 是否在音频文件中嵌入罗马音歌词
        */
       'download.isEmbedLyricR': boolean
+
+      /** 下载获取地址失败时依次尝试其他自定义源 */
+      'download.autoSwitchUserApi': boolean
 
       /**
        * 歌曲源不可用时，是否启用换源下载

@@ -10,6 +10,7 @@
 </template>
 
 <script>
+import { hasUserApiFallback } from '@renderer/store/utils'
 import { qualityList } from '@renderer/store'
 import { createDownloadTasks } from '@renderer/store/download/action'
 
@@ -77,7 +78,7 @@ export default {
       }
     },
     checkSource(quality) {
-      return this.sourceQualityList.includes(quality)
+      return this.sourceQualityList.includes(quality) || (hasUserApiFallback(true) && ['128k', '320k', 'flac', 'flac24bit'].includes(quality))
     },
   },
 }

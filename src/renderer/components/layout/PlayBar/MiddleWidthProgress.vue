@@ -8,7 +8,9 @@
       <button type="button" class="plain-button" :disabled="!title" :class="$style.title" :aria-label="title + $t('copy_tip')" @click="handleCopy(title)">
         {{ title }}
       </button>
-      <div :class="$style.status">{{ statusText }}</div>
+      <div :class="$style.status">
+        <span v-if="playingApiName" :title="playingApiName"><span class="sr-only">{{ $t('setting__basic_source') }} </span>{{ playingApiName }} </span>{{ statusText }}
+      </div>
     </div>
     <div :class="$style.timeContent">
       <span>{{ nowPlayTimeStr }}</span>
@@ -53,6 +55,7 @@ import usePlayProgress from '@renderer/utils/compositions/usePlayProgress'
 // import { lyric } from '@renderer/core/share/lyric'
 import {
   statusText,
+  playingApiName,
   musicInfo,
   isShowPlayerDetail,
   isPlay,
@@ -131,6 +134,7 @@ export default {
       handleCopy,
       imgError,
       statusText,
+      playingApiName,
       title,
       showPlayerDetail,
       isPlay,

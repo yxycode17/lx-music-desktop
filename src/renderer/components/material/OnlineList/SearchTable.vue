@@ -3,11 +3,10 @@
     <table :class="$style.results" :aria-label="$t('search_results')">
       <thead>
         <tr>
-          <th scope="col" style="width: 3em;">#</th>
           <th scope="col">{{ $t('music_name') }}</th>
+          <th scope="col" style="width: 14%;">{{ $t('music_singer') }}</th>
           <th scope="col" style="width: 7em;">{{ $t('music_quality') }}</th>
           <th scope="col" style="width: 7em;">{{ $t('music_size') }}</th>
-          <th scope="col" style="width: 14%;">{{ $t('music_singer') }}</th>
           <th scope="col" style="width: 14%;">{{ $t('music_album') }}</th>
           <th scope="col" style="width: 4.5em;">{{ $t('music_time') }}</th>
           <th scope="col" style="width: 6em;">{{ $t('music_source') }}</th>
@@ -20,23 +19,23 @@
           :class="{[$style.active]: selected.includes(item) || current === index}"
           @click="$emit('row', $event, index)" @contextmenu="$emit('menu', $event, index)"
         >
-          <td @click.stop>{{ index + 1 }}</td>
           <th scope="row">
+            <span aria-hidden="true" :class="$style.number">{{ index + 1 }}</span>
             <button
               v-if="supported(item.source)" type="button" :aria-label="$t('list__play') + ' ' + item.name"
               :aria-describedby="'artist-' + index" @click.stop="$emit('action', { action: 'play', index })"
             >{{ item.name }}</button>
             <template v-else>{{ item.name }}</template>
           </th>
+          <td :id="'artist-' + index"><span class="select">{{ item.singer }}</span></td>
           <td>{{ quality }}</td>
           <td>{{ size }}</td>
-          <td :id="'artist-' + index"><span class="select">{{ item.singer }}</span></td>
           <td><span class="select">{{ item.meta.albumName }}</span></td>
           <td>{{ item.interval || '—' }}</td>
           <td>{{ sourceNames[item.source] || item.source }}</td>
           <td>
             <material-list-buttons
-              v-if="buttons" :index="index" :play-btn="false" :download-btn="supported(item.source)"
+              v-if="buttons" :index="index" :play-btn="false" :download-btn="supported(item.source, true)"
               :track="item.name" @btn-click="$emit('action', $event)"
             />
             <button
@@ -156,8 +155,15 @@ defineExpose({
     display: inline-block;
     vertical-align: middle;
   }
+  .number {
+    display: inline-block;
+    width: 2.5em;
+    font-weight: normal;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-font-label);
+  }
   th button {
-    max-width: 100%;
+    max-width: calc(100% - 2.5em);
     cursor: pointer;
     border: none;
     background: none;

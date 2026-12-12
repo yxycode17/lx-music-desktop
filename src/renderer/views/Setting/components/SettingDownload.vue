@@ -31,6 +31,8 @@ dd
   div
     base-checkbox(id="setting_download_isUseOtherSource" :model-value="appSetting['download.isUseOtherSource']" :label="$t('setting__is_enable')" @update:model-value="updateSetting({'download.isUseOtherSource': $event})")
   div
+    base-checkbox(id="setting_download_auto_api" :model-value="appSetting['download.autoSwitchUserApi']" :label="$t('user_api_fallback')" @update:model-value="updateSetting({'download.autoSwitchUserApi': $event})")
+  div
 dd(:aria-label="$t('setting__download_name_title')")
   h3#download_name {{ $t('setting__download_name') }}
   div

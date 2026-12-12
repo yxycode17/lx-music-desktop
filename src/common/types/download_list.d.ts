@@ -54,6 +54,7 @@ declare global {
         writeQueue: number
         metadata: {
           musicInfo: LX.Music.MusicInfoOnline
+          apiName?: string
           url: string | null
           quality: LX.Quality
           ext: FileExt

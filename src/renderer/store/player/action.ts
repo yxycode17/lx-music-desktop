@@ -5,6 +5,7 @@ import {
   isPlay,
   status,
   statusText,
+  playingApiName,
   isShowPlayerDetail,
   isShowPlayComment,
   isShowLrcSelectContent,
@@ -125,6 +126,7 @@ export const getPlayIndex = (listId: string | null, musicInfo: LX.Download.ListI
 }
 
 export const resetPlayerMusicInfo = () => {
+  playingApiName.value = ''
   setMusicInfo({
     id: null,
     pic: null,
@@ -140,6 +142,7 @@ export const resetPlayerMusicInfo = () => {
 }
 
 const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem | null) => {
+  playingApiName.value = ''
   if (musicInfo) {
     setMusicInfo('progress' in musicInfo ? {
       id: musicInfo.id,

@@ -1,6 +1,7 @@
-import { announceError } from '@renderer/store/announcement'
+import { createAttempt, type Attempt } from '../music/providers'
+import { announceMusicFailure } from '@renderer/store/announcement'
 import { isEmpty, setPause, setPlay, setResource, setStop } from '@renderer/plugins/player'
-import { isPlay, playedList, playInfo, playMusicInfo, tempPlayList, musicInfo as _musicInfo } from '@renderer/store/player/state'
+import { playingApiName, isPlay, playedList, playInfo, playMusicInfo, tempPlayList, musicInfo as _musicInfo } from '@renderer/store/player/state'
 import {
   getList,
   clearPlayedList,
@@ -28,7 +29,7 @@ const createGettingUrlId = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   const tInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo.meta.toggleMusicInfo : musicInfo.meta.toggleMusicInfo
   return `${musicInfo.id}_${tInfo?.id ?? ''}`
 }
-const createDelayNextTimeout = (delay: number) => {
+const createDelayNextTimeout = (delay: number, onTimeout?: () => void) => {
   let timeout: NodeJS.Timeout | null
   const clearDelayNextTimeout = () => {
     // console.log(this.timeout)
@@ -43,6 +44,7 @@ const createDelayNextTimeout = (delay: number) => {
     timeout = setTimeout(() => {
       timeout = null
       if (window.lx.isPlayedStop) return
+      onTimeout?.()
       console.warn('delay next timeout timeout', delay)
       void playNext(true)
     }, delay)
@@ -54,7 +56,9 @@ const createDelayNextTimeout = (delay: number) => {
   }
 }
 const { addDelayNextTimeout, clearDelayNextTimeout } = createDelayNextTimeout(5000)
-const { addDelayNextTimeout: addLoadTimeout, clearDelayNextTimeout: clearLoadTimeout } = createDelayNextTimeout(100000)
+const { addDelayNextTimeout: addLoadTimeout, clearDelayNextTimeout: clearLoadTimeout } = createDelayNextTimeout(100000, () => {
+  announceMusicFailure('playback_failed', _musicInfo.name, window.i18n.t('audio_load_timeout'))
+})
 
 /**
  * 检查音乐信息是否已更改
@@ -64,30 +68,8 @@ const diffCurrentMusicInfo = (curMusicInfo: LX.Music.MusicInfo | LX.Download.Lis
   return gettingUrlId != createGettingUrlId(curMusicInfo) || curMusicInfo.id != playMusicInfo.musicInfo?.id || isPlay.value
 }
 
-let cancelDelayRetry: (() => void) | null = null
-const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false): Promise<string | null> => {
-  // if (cancelDelayRetry) cancelDelayRetry()
-  return new Promise<string | null>((resolve, reject) => {
-    const time = getRandom(2, 6)
-    setAllStatus(window.i18n.t('player__getting_url_delay_retry', { time }))
-    const tiemout = setTimeout(() => {
-      getMusicPlayUrl(musicInfo, isRefresh, true).then((result) => {
-        cancelDelayRetry = null
-        resolve(result)
-      }).catch(async(err: any) => {
-        cancelDelayRetry = null
-        reject(err)
-      })
-    }, time * 1000)
-    cancelDelayRetry = () => {
-      clearTimeout(tiemout)
-      cancelDelayRetry = null
-      resolve(null)
-    }
-  })
-}
-const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, isRetryed = false): Promise<string | null> => {
-  // this.musicInfo.url = await getMusicPlayUrl(targetSong, type)
+let activeAttempt: Attempt | undefined
+const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, attempt: Attempt, isRefresh = false): Promise<string | null> => {
   setAllStatus(window.i18n.t('player__getting_url'))
   if (appSetting['player.autoSkipOnError']) addLoadTimeout()
 
@@ -95,11 +77,13 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
   let toggleMusicInfo = ('progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo).meta.toggleMusicInfo
 
   return (toggleMusicInfo ? getMusicUrl({
+    attempt,
     musicInfo: toggleMusicInfo,
     isRefresh,
     allowToggleSource: false,
   }) : Promise.reject(new Error('not found'))).catch(async() => {
     return getMusicUrl({
+      attempt,
       musicInfo,
       isRefresh,
       onToggleSource(mInfo) {
@@ -118,10 +102,6 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
       diffCurrentMusicInfo(musicInfo) ||
       err.message == requestMsg.cancelRequest) return null
 
-    if (err.message == requestMsg.tooManyRequests) return delayRetry(musicInfo, isRefresh)
-
-    if (!isRetryed) return getMusicPlayUrl(musicInfo, isRefresh, true)
-
     throw err
   })
 }
@@ -129,19 +109,25 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
 export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh?: boolean) => {
   // if (appSetting['player.autoSkipOnError']) addLoadTimeout()
   if (!diffCurrentMusicInfo(musicInfo)) return
-  if (cancelDelayRetry) cancelDelayRetry()
+  if (!isRefresh || !activeAttempt || activeAttempt.primary != appSetting['common.apiSource']) {
+    if (activeAttempt) activeAttempt.cancelled = true
+    activeAttempt = createAttempt()
+  }
+  const attempt = activeAttempt
+  playingApiName.value = ''
   gettingUrlId = createGettingUrlId(musicInfo)
-  void getMusicPlayUrl(musicInfo, isRefresh).then((url) => {
-    if (!url) return
+  void getMusicPlayUrl(musicInfo, attempt, isRefresh).then((url) => {
+    if (!url || attempt.cancelled) return
+    playingApiName.value = attempt.name
     setResource(url)
   }).catch((err: any) => {
-    console.log(err)
+    if (attempt.cancelled || diffCurrentMusicInfo(musicInfo)) return
     setAllStatus(err.message)
-    announceError(err.message)
+    announceMusicFailure('playback_failed', _musicInfo.name, err.message)
     window.app_event.error()
-    if (appSetting['player.autoSkipOnError']) addDelayNextTimeout()
+    if (appSetting['player.autoSkipOnError'] && (tempPlayList.length || (playMusicInfo.listId && getList(playMusicInfo.listId).length > 1))) addDelayNextTimeout()
   }).finally(() => {
-    if (musicInfo === playMusicInfo.musicInfo) {
+    if (!attempt.cancelled && musicInfo === playMusicInfo.musicInfo) {
       gettingUrlId = ''
       clearLoadTimeout()
     }

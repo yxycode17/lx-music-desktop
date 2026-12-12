@@ -15,7 +15,10 @@
 <script lang="ts">
 import { appSetting } from '@renderer/store/setting'
 import { useI18n } from '@root/lang'
-import { ref, computed } from '@common/utils/vueTools'
+import { navigationHotKeys } from '@common/hotKey'
+import { setShowPlayerDetail } from '@renderer/store/player/action'
+import { useRouter } from '@common/utils/vueRouter'
+import { ref, computed, nextTick, onBeforeUnmount } from '@common/utils/vueTools'
 import { useIconSize } from '@renderer/utils/compositions/useIconSize'
 
 export default {
@@ -84,6 +87,20 @@ export default {
         },
       ].filter(m => m.enable)
     })
+    const router = useRouter()
+    for (const { page, binding } of navigationHotKeys) {
+      const activate = async() => {
+        const index = menus.value.findIndex(item => item.name == page)
+        if (index < 0 || document.querySelector('dialog[open]')) return
+        setShowPlayerDetail(false)
+        await router.push(menus.value[index].to)
+        await nextTick()
+        if (page == 'Search') document.querySelector<HTMLInputElement>('input[role=combobox]')?.focus()
+        else dom_menu.value?.querySelectorAll('a')[index]?.focus()
+      }
+      window.key_event.on(binding.action, activate)
+      onBeforeUnmount(() => { window.key_event.off(binding.action, activate) })
+    }
     return {
       appSetting,
       menus,

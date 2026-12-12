@@ -6,7 +6,7 @@
     <p class="sr-only" role="status" aria-atomic="true">{{ message }}</p>
     <p role="alert" aria-atomic="true">{{ editorOpen ? '' : error }}</p>
   </dd>
-  <dd v-for="(items, type) in allHotKeys" :key="type">
+  <dd v-for="(items, type) in visibleHotKeys" :key="type">
     <h3 :id="'hot_key_' + type + '_title'">{{ scope(type) }}</h3>
     <div>
       <base-checkbox
@@ -94,6 +94,12 @@ const options = computed(() => [...new Set([
   'space', 'enter', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'home', 'end', 'pageup', 'pagedown',
   ...(mainKey.value ? [mainKey.value] : []),
 ])])
+const visibleHotKeys = computed(() => {
+  if (!isMac) return allHotKeys
+  return Object.fromEntries(Object.entries(allHotKeys).map(([type, items]) => [
+    type, items.filter(item => !['common_min', 'common_toggle_min'].includes(item.name) || binding(type, item)),
+  ]))
+})
 const binding = (type, item) => Object.keys(config.value[type].keys).find(key => config.value[type].keys[key].name == item.name)
 const display = (type, item) => {
   if (recording.value === item) return t('hot_recording')

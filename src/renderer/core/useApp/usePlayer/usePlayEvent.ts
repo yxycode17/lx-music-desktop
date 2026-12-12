@@ -1,10 +1,11 @@
-import { announceError } from '@renderer/store/announcement'
+import { announceMusicFailure } from '@renderer/store/announcement'
 import { onBeforeUnmount } from '@common/utils/vueTools'
 import { useI18n } from '@renderer/plugins/i18n'
 import { musicInfo, playMusicInfo } from '@renderer/store/player/state'
 import { setStop, isEmpty } from '@renderer/plugins/player'
 import { playNext, setMusicUrl } from '@renderer/core/player'
 import { setAllStatus } from '@renderer/store/player/action'
+import { userApi } from '@renderer/store'
 import { appSetting } from '@renderer/store/setting'
 
 export default () => {
@@ -27,6 +28,7 @@ export default () => {
       // 如果加载超时，则尝试刷新URL
       if (prevTimeoutId == musicInfo.id) {
         prevTimeoutId = null
+        announceMusicFailure('playback_failed', musicInfo.name, t('audio_load_timeout'))
         void playNext(true)
       } else {
         prevTimeoutId = musicInfo.id
@@ -87,7 +89,7 @@ export default () => {
     clearLoadingTimeout()
     if (window.lx.isPlayedStop) return
     if (!isEmpty()) setStop()
-    if (playMusicInfo.musicInfo && errCode !== 1 && retryNum < 2) { // 若音频URL无效则尝试刷新2次URL
+    if (playMusicInfo.musicInfo && errCode !== 1 && retryNum < Math.max(2, userApi.list.length)) {
       // console.log(this.retryNum)
       retryNum++
       setMusicUrl(playMusicInfo.musicInfo, true)
@@ -95,13 +97,16 @@ export default () => {
       return
     }
 
-    if (appSetting['player.autoSkipOnError']) {
+    if (errCode === 1) return
+    const autoSkip = appSetting['player.autoSkipOnError']
+    const reason = autoSkip && !document.hidden ? t('player__error') : undefined
+    setAllStatus(reason ?? t('playback_failed'))
+    announceMusicFailure('playback_failed', musicInfo.name, reason)
+    if (autoSkip) {
       if (document.hidden) {
         console.warn('error skip to next')
         void playNext(true)
       } else {
-        setAllStatus(t('player__error'))
-        announceError(t('player__error'))
         setTimeout(addDelayNextTimeout)
       }
     }

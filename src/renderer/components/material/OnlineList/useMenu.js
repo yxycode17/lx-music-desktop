@@ -73,14 +73,14 @@ export default ({
     itemMenuControl.sourceDetail = !!musicSdk[musicInfo.source]?.getMusicDetailPageUrl
     // this.listMenu.itemMenuControl.play =
     //   this.listMenu.itemMenuControl.playLater =
-    itemMenuControl.download = assertApiSupport(musicInfo.source)
+    itemMenuControl.download = assertApiSupport(musicInfo.source, true)
 
     itemMenuControl.dislike = !hasDislike(musicInfo)
 
     if (props.checkApiSource) {
       itemMenuControl.playLater =
       itemMenuControl.play =
-        itemMenuControl.download
+        assertApiSupport(musicInfo.source)
     }
 
     menuLocation.x = event.pageX

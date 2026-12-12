@@ -148,8 +148,9 @@ export const onUserApiStatus = (listener: LX.IpcRendererEventListenerParams<LX.U
 export const getUserApiList = async() => {
   return rendererInvoke<LX.UserApi.UserApiInfo[]>(WIN_MAIN_RENDERER_EVENT_NAME.get_user_api_list)
 }
-export const sendUserApiRequest = async({ requestKey, data }: LX.UserApi.UserApiRequestParams): Promise<any> => {
+export const sendUserApiRequest = async({ apiId, requestKey, data }: LX.UserApi.UserApiRequestParams): Promise<any> => {
   return rendererInvoke(WIN_MAIN_RENDERER_EVENT_NAME.request_user_api, {
+    apiId,
     requestKey,
     data,
   })
@@ -328,6 +329,7 @@ export const saveUserSoundEffectConvolutionPresetList = (list: LX.SoundEffect.Co
 
 export const allHotKeys = markRaw({
   local: [
+    ...hotKeys.navigationHotKeys.map(item => item.binding),
     {
       name: hotKeys.HOTKEY_PLAYER.toggle_play.name,
       action: hotKeys.HOTKEY_PLAYER.toggle_play.action,
@@ -639,8 +641,8 @@ export const getThemes = async() => {
  * @param type URL音质
  * @returns
  */
-export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality): Promise<string> => {
-  return rendererInvoke<string, string>(WIN_MAIN_RENDERER_EVENT_NAME.get_music_url, `${musicInfo.id}_${type}`)
+export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, apiId = ''): Promise<string> => {
+  return rendererInvoke<string, string>(WIN_MAIN_RENDERER_EVENT_NAME.get_music_url, `${apiId}${musicInfo.id}_${type}`)
 }
 
 /**
@@ -649,9 +651,9 @@ export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality
  * @param type URL音质
  * @param url 歌曲URL
  */
-export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string) => {
+export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string, apiId = '') => {
   await rendererInvoke<LX.Music.MusicUrlInfo>(WIN_MAIN_RENDERER_EVENT_NAME.save_music_url, {
-    id: `${musicInfo.id}_${type}`,
+    id: `${apiId}${musicInfo.id}_${type}`,
     url,
   })
 }

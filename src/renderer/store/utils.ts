@@ -9,10 +9,16 @@ import { encodePath, isUrl } from '@common/utils/common'
 import { joinPath } from '@common/utils/nodejs'
 import { markRaw, shallowReactive } from '@common/utils/vueTools'
 import { getThemes as getTheme } from '@renderer/utils/ipc'
-import { qualityList, themeInfo, themeShouldUseDarkColors } from './index'
+import { appSetting } from './setting'
+import { userApi, qualityList, themeInfo, themeShouldUseDarkColors } from './index'
 
-export const assertApiSupport = (source: LX.Source): boolean => {
-  return source == 'local' || qualityList.value[source] != null
+export const hasUserApiFallback = (download = false) => {
+  return appSetting[download ? 'download.autoSwitchUserApi' : 'player.autoSwitchUserApi'] &&
+    appSetting['common.apiSource'].startsWith('user_api_') && userApi.list.length > 1
+}
+
+export const assertApiSupport = (source: LX.Source, download = false): boolean => {
+  return source == 'local' || qualityList.value[source] != null || hasUserApiFallback(download)
 }
 
 export const buildBgUrl = (originUrl: string, dataPath: string): string => {
