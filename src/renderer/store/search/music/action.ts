@@ -1,7 +1,6 @@
 import { markRaw } from '@common/utils/vueTools'
 import music from '@renderer/utils/musicSdk'
 import { deduplicationList, toNewMusicInfo } from '@renderer/utils'
-import { similar } from '@common/utils/common'
 
 import { sources, maxPages, listInfos } from './state'
 
@@ -14,49 +13,24 @@ interface SearchResult {
 }
 
 
-const normalize = (text: string) => text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
-
-// 歌手名本身可能包含空格，按结果中的完整歌手名识别两种输入顺序。
-const matchRank = (query: string, name: string, singer: string) => {
-  if (query == name) return 4
-  let fragment = ''
-  if (singer && query.startsWith(singer + ' ')) fragment = query.slice(singer.length + 1)
-  else if (singer && query.endsWith(' ' + singer)) fragment = query.slice(0, -singer.length - 1)
-  if (fragment) {
-    if (name == fragment) return 4
-    if (name.startsWith(fragment)) return 3
-    if (name.includes(fragment)) return 2
-  }
-  return name.startsWith(query) || singer == query ? 1 : 0
-}
-
-const handleSortList = (list: LX.Music.MusicInfo[], keyword: string) => {
-  const query = normalize(keyword)
-  return list.map(item => {
-    const name = normalize(item.name)
-    const singer = normalize(item.singer)
-    return {
-      item,
-      rank: matchRank(query, name, singer),
-      score: similar(query, `${name} ${singer}`),
-    }
-  }).sort((a, b) => b.rank - a.rank || b.score - a.score).map(entry => entry.item)
-}
-
 const setLists = (results: SearchResult[], page: number, text: string): LX.Music.MusicInfo[] => {
   let pages = []
   let totals = []
   let limit = 0
-  let list = []
+  const byRank: LX.Music.MusicInfo[][] = []
   for (const source of results) {
     maxPages[source.source] = source.allPage
     limit = Math.max(source.limit, limit)
     if (source.allPage < page) continue
-    list.push(...source.list)
+    // 各平台按原始名次交错展示，同名次按平台顺序排列。
+    source.list.forEach((item, rank) => {
+      byRank[rank] ??= []
+      byRank[rank].push(item)
+    })
     pages.push(source.allPage)
     totals.push(source.total)
   }
-  list = deduplicationList(list.map(s => markRaw(toNewMusicInfo(s))))
+  const list = deduplicationList(byRank.flat().map(s => markRaw(toNewMusicInfo(s))))
   let listInfo = listInfos.all
   listInfo.maxPage = Math.max(0, ...pages)
   const total = Math.max(0, ...totals)
@@ -64,7 +38,7 @@ const setLists = (results: SearchResult[], page: number, text: string): LX.Music
   else listInfo.total = limit * page
   // listInfo.limit = limit
   listInfo.page = page
-  listInfo.list = handleSortList(list, text)
+  listInfo.list = list
   if (text && !list.length && page == 1) listInfo.noItemLabel = window.i18n.t('no_item')
   else listInfo.noItemLabel = ''
   return listInfo.list
