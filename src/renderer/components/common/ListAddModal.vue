@@ -1,15 +1,18 @@
 <template>
-  <material-modal :show="show" :bg-close="bgClose" :teleport="teleport" max-width="70%" min-width="200px" @close="handleClose">
+  <material-modal :show="show" :dialog-title="$t('list__add_to')" :bg-close="bgClose" :teleport="teleport" max-width="70%" min-width="200px" @close="handleClose">
     <main :class="$style.main">
       <h2>{{ $t('list_add__' + (isMove ? 'title_first_move' : 'title_first_add')) }}&nbsp;<span :class="$style.name">{{ currentMusicInfo.name }}</span>&nbsp;{{ $t('list_add__title_last') }}</h2>
       <div class="scroll" :class="$style.btnContent">
         <base-btn v-for="(item, index) in lists" :key="item.id" :class="$style.btn" :aria-label="$t('list_add__btn_title', { name: item.name })" :disabled="item.isExist" @click="handleClick(index)">{{ item.name }}</base-btn>
-        <base-btn :class="[$style.btn, $style.newList, isEditing ? $style.editing : null]" :aria-label="$t('lists__new_list_btn')" @click="handleEditing($event)">
+        <base-btn v-if="!isEditing" ref="newButton" :class="[$style.btn, $style.newList]" :aria-label="$t('lists__new_list_btn')" @click="handleEditing">
           <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 42 42" space="preserve">
             <use xlink:href="#icon-addTo" />
           </svg>
-          <base-input :class="$style.newListInput" :value="newListName" :placeholder="$t('lists__new_list_input')" @keyup.enter="handleSaveList($event)" @blur="handleSaveList($event)" />
         </base-btn>
+        <base-input
+          v-else ref="newInput" :class="$style.btn" :aria-label="$t('lists__new_list_input')" :placeholder="$t('lists__new_list_input')"
+          @keydown.enter.stop.prevent="$event.target.blur()" @keydown.esc.stop.prevent="cancelEditing" @blur="handleSaveList"
+        />
         <span v-for="i in spaceNum" :key="i" :class="$style.btn" />
       </div>
     </main>
@@ -125,7 +128,6 @@ export default {
   data() {
     return {
       isEditing: false,
-      newListName: '',
       rowNum: 3,
     }
   },
@@ -163,15 +165,17 @@ export default {
     handleClose() {
       this.$emit('update:show', false)
     },
-    handleEditing(event) {
-      if (this.isEditing) return
-      // if (!this.newListName) this.newListName = this.listName
+    handleEditing() {
       this.isEditing = true
-      this.$nextTick(() => event.currentTarget.querySelector('.' + this.$style.newListInput).focus())
+      void this.$nextTick(() => this.$refs.newInput?.focus())
+    },
+    cancelEditing() {
+      this.isEditing = false
+      void this.$nextTick(() => this.$refs.newButton?.$el.focus())
     },
     async handleSaveList(event) {
       let name = event.target.value
-      this.newListName = event.target.value = ''
+      if (!this.isEditing) return
       this.isEditing = false
       if (!name || (
         userLists.some(l => l.name == name) && !(await dialog.confirm(window.i18n.t('list_duplicate_tip'))))
@@ -243,32 +247,6 @@ export default {
     margin-top: 9px;
   }
 
-  &.editing {
-    opacity: 1;
-
-    svg {
-      display: none;
-    }
-    .newListInput {
-      display: block;
-    }
-  }
-}
-.newListInput {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 34px;
-  line-height: 34px;
-  background: none !important;
-  font-size: 14px;
-  text-align: center;
-  font-family: inherit;
-  box-sizing: border-box;
-  padding: 0 10px;
-  border-radius: 0;
-  display: none;
 }
 
 @item-width2: (100% / 4);

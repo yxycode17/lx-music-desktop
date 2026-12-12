@@ -3,14 +3,14 @@
     <li
       v-for="(item, index) in list"
       :key="item.id" :class="[$style.listsItem, { [$style.active]: item.id == boardId }, { [$style.clicked]: rightClickItemIndex == index }]"
-      :aria-label="item.name" @click="handleToggleList(item.id)" @contextmenu="handleRigthClick($event, index)"
+      @click="handleToggleList(item.id)" @contextmenu="handleRigthClick($event, index)"
     >
-      <span :class="$style.listsLabel">
+      <button type="button" class="plain-button" :aria-current="item.id == boardId ? 'page' : undefined" :class="$style.listsLabel">
         <transition name="list-active">
           <svg-icon v-if="item.id == boardId" name="angle-right-solid" :class="$style.activeIcon" />
         </transition>
         {{ item.name }}
-      </span>
+      </button>
     </li>
   </ul>
   <base-menu
@@ -139,6 +139,7 @@ defineExpose({ hideMenu: handleMenuClick })
   vertical-align: -0.05em;
 }
 .listsLabel {
+  width: 100%;
   display: block;
   height: 100%;
   padding: 0 10px;

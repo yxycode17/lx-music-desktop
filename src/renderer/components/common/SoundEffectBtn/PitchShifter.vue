@@ -10,7 +10,7 @@
     <div :class="$style.eqList">
       <div :class="$style.eqItem">
         <span :class="$style.label">{{ playbackRate.toFixed(2) }}x</span>
-        <base-slider-bar :class="$style.slider" :value="playbackRate * 100" :min="50" :max="150" @change="handleUpdatePlaybackRate" />
+        <base-slider-bar :aria-label="$t('player__sound_effect_pitch_shifter')" :class="$style.slider" :value="playbackRate * 100" :min="50" :max="150" @change="handleUpdatePlaybackRate" />
       </div>
     </div>
     <!-- <div :class="$style.saveList">

@@ -1,46 +1,48 @@
 <template>
   <material-popup-btn ref="btn_ref" :class="$style.btnContent">
-    <button :class="$style.btn" :aria-label="nextTogglePlayName">
-      <svg
-        v-if="appSetting['player.togglePlayMethod'] == 'listLoop'"
-        version="1.1"
-        xmlns="http://www.w3.org/2000/svg"
-        xlink="http://www.w3.org/1999/xlink"
-        height="80%" viewBox="0 0 24 24" space="preserve"
-      >
-        <use xlink:href="#icon-list-loop" />
-      </svg>
-      <svg
-        v-else-if="appSetting['player.togglePlayMethod'] == 'random'"
-        version="1.1"
-        xmlns="http://www.w3.org/2000/svg"
-        xlink="http://www.w3.org/1999/xlink"
-        width="100%" viewBox="0 0 24 24" space="preserve"
-      >
-        <use xlink:href="#icon-list-random" />
-      </svg>
-      <svg
-        v-else-if="appSetting['player.togglePlayMethod'] == 'list'"
-        version="1.1"
-        xmlns="http://www.w3.org/2000/svg"
-        xlink="http://www.w3.org/1999/xlink"
-        width="100%" viewBox="0 0 32 32" space="preserve"
-      >
-        <use xlink:href="#icon-list-order" />
-      </svg>
-      <svg
-        v-else-if="appSetting['player.togglePlayMethod'] == 'singleLoop'"
-        version="1.1"
-        xmlns="http://www.w3.org/2000/svg"
-        xlink="http://www.w3.org/1999/xlink"
-        width="100%" viewBox="0 0 24 24" space="preserve"
-      >
-        <use xlink:href="#icon-single-loop" />
-      </svg>
-      <svg v-else version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" width="100%" viewBox="0 0 32 32" space="preserve">
-        <use xlink:href="#icon-single" />
-      </svg>
-    </button>
+    <template #default="{ expanded }">
+      <button :aria-expanded="expanded" :class="$style.btn" :aria-label="nextTogglePlayName">
+        <svg
+          v-if="appSetting['player.togglePlayMethod'] == 'listLoop'"
+          version="1.1"
+          xmlns="http://www.w3.org/2000/svg"
+          xlink="http://www.w3.org/1999/xlink"
+          height="80%" viewBox="0 0 24 24" space="preserve"
+        >
+          <use xlink:href="#icon-list-loop" />
+        </svg>
+        <svg
+          v-else-if="appSetting['player.togglePlayMethod'] == 'random'"
+          version="1.1"
+          xmlns="http://www.w3.org/2000/svg"
+          xlink="http://www.w3.org/1999/xlink"
+          width="100%" viewBox="0 0 24 24" space="preserve"
+        >
+          <use xlink:href="#icon-list-random" />
+        </svg>
+        <svg
+          v-else-if="appSetting['player.togglePlayMethod'] == 'list'"
+          version="1.1"
+          xmlns="http://www.w3.org/2000/svg"
+          xlink="http://www.w3.org/1999/xlink"
+          width="100%" viewBox="0 0 32 32" space="preserve"
+        >
+          <use xlink:href="#icon-list-order" />
+        </svg>
+        <svg
+          v-else-if="appSetting['player.togglePlayMethod'] == 'singleLoop'"
+          version="1.1"
+          xmlns="http://www.w3.org/2000/svg"
+          xlink="http://www.w3.org/1999/xlink"
+          width="100%" viewBox="0 0 24 24" space="preserve"
+        >
+          <use xlink:href="#icon-single-loop" />
+        </svg>
+        <svg v-else version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" width="100%" viewBox="0 0 32 32" space="preserve">
+          <use xlink:href="#icon-single" />
+        </svg>
+      </button>
+    </template>
     <template #content>
       <div :class="$style.setting">
         <button :class="$style.btn" :aria-label="$t('player__play_toggle_mode_list_loop')" @click="toggleMode('listLoop')">

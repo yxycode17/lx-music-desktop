@@ -7,7 +7,7 @@
     <div :class="$style.eqList">
       <div v-for="(v, i) in freqs" :key="v" :class="$style.eqItem">
         <span :class="$style.label">{{ labels[i] }}</span>
-        <base-slider-bar :class="$style.slider" :value="appSetting[`player.soundEffect.biquadFilter.hz${v}`]" :min="-15" :max="15" @change="handleUpdate(v, $event)" />
+        <base-slider-bar :aria-label="labels[i]" :class="$style.slider" :value="appSetting[`player.soundEffect.biquadFilter.hz${v}`]" :min="-15" :max="15" @change="handleUpdate(v, $event)" />
         <span :class="$style.value">{{ appSetting[`player.soundEffect.biquadFilter.hz${v}`] }}db</span>
       </div>
     </div>

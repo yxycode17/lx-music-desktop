@@ -1,13 +1,13 @@
 <template>
   <teleport to="#root">
-    <ul ref="dom_menu" :class="$style.list" :style="menuStyles" role="toolbar" :aria-hidden="!modelValue">
+    <ul ref="dom_menu" v-bind="$attrs" :class="$style.list" :style="menuStyles" role="menu" :aria-hidden="!modelValue" @keydown="onKey">
       <li
         v-for="item in menus"
         v-show="!item.hide && (item.action == 'download' ? appSetting['download.enable'] : true)"
         :key="item.action"
         :class="$style.listItem"
-        role="tab"
-        tabindex="0"
+        role="menuitem"
+        tabindex="-1" :aria-disabled="!!item.disabled"
         :aria-label="item[itemName]"
         ignore-tip
         :disabled="item.disabled ? true : null"
@@ -20,7 +20,7 @@
 </template>
 
 <script>
-import { computed } from '@common/utils/vueTools'
+import { computed, watch, nextTick } from '@common/utils/vueTools'
 import useMenuLocation from '@renderer/utils/compositions/useMenuLocation'
 
 import { appSetting } from '@renderer/store/setting'
@@ -64,6 +64,36 @@ export default {
       onHide,
     })
 
+    const items = () => Array.from(dom_menu.value.children).filter(el => el.style.display != 'none')
+    let trigger
+    watch(visible, open => {
+      if (open) {
+        trigger = document.activeElement
+        void nextTick(() => {
+          const options = items()
+          const first = options.find(el => !el.hasAttribute('disabled')) ?? options[0]
+          first?.focus({ preventScroll: true })
+        })
+      } else if (dom_menu.value.contains(document.activeElement)) trigger?.focus()
+    })
+    const onKey = event => {
+      if (event.ctrlKey || event.altKey || event.metaKey) return
+      const options = items()
+      const i = options.indexOf(event.target)
+      event.stopPropagation()
+      switch (event.key) {
+        case 'ArrowUp': options[(i + options.length - 1) % options.length]?.focus(); break
+        case 'ArrowDown': options[(i + 1) % options.length]?.focus(); break
+        case 'Home': options[0]?.focus(); break
+        case 'End': options.at(-1)?.focus(); break
+        case 'Enter':
+        case ' ': event.target.click(); break
+        case 'Escape': onHide(); break
+        case 'Tab': onHide(); return
+        default: return
+      }
+      event.preventDefault()
+    }
     const menuClick = (item) => {
       if (item?.disabled) return
       emit('menu-click', item)
@@ -73,6 +103,7 @@ export default {
       dom_menu,
       menuStyles,
       menuClick,
+      onKey,
       appSetting,
     }
   },

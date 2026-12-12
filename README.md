@@ -32,6 +32,23 @@
 
 <p align="center">一个基于 Electron & Vue 开发的音乐软件</p>
 
+## LX Music Accessible 无障碍版
+
+版本号沿用上游项目的 `package.json`。本仓库提供无障碍版源码，改进了旁白和键盘操作、搜索结果表格、热键设置及模态对话框。页面上方的发布链接指向上游项目。
+
+### 在 macOS 上为本机打包
+
+请先在本机钥匙串中准备自己的 Apple Development 证书及对应私钥。在项目根目录运行以下命令。
+
+```sh
+npm ci
+npm run pack:mac:local
+```
+
+该命令按当前 Node.js 架构构建，在 `build/` 生成 DMG。应用使用本机开发证书签名，找不到匹配身份时会停止打包。DMG 本身不签名，也不提交 Apple 公证。
+
+如果有多个签名身份，可用 `security find-identity -v -p codesigning` 查看证书，再用 `CSC_NAME="证书的 SHA-1 指纹" npm run pack:mac:local` 指定。请勿向仓库提交私钥、证书或密码。
+
 ## 说明
 
 所用技术栈：

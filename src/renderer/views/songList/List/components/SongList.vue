@@ -1,7 +1,25 @@
 <template>
   <div :class="$style.container">
     <div v-show="!props.listInfo.noItemLabel" ref="dom_list_ref" :class="$style.listContent" class="scroll">
-      <ul>
+      <table v-if="searchTable" :class="$style.results" :aria-label="$t('search_results')">
+        <thead>
+          <tr>
+            <th scope="col">{{ $t('search__type_songlist') }}</th>
+            <th scope="col">{{ $t('search_author') }}</th>
+            <th scope="col">{{ $t('search__type_music') }}</th>
+            <th v-if="visibleSource" scope="col">{{ $t('list_sort_modal_by_source') }}</th>
+          </tr>
+        </thead>
+        <tbody @keydown="navigateResults">
+          <tr v-for="item in props.listInfo.list" :key="item.id">
+            <th scope="row"><router-link :to="detailRoute(item)">{{ item.name }}</router-link></th>
+            <td>{{ item.author }}</td>
+            <td>{{ item.total }}</td>
+            <td v-if="visibleSource">{{ item.source }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <ul v-else>
         <li v-for="item in props.listInfo.list" :key="item.id" :class="$style.item" @click="toDetail(item)">
           <div :class="$style.image">
             <img :class="$style.img" loading="lazy" decoding="async" :src="item.img">
@@ -34,6 +52,7 @@
 </template>
 
 <script setup lang="ts">
+import { navigateResults } from '@renderer/views/Search/useResults'
 import { ref } from '@common/utils/vueTools'
 import type { ListInfo, ListInfoItem } from '@renderer/store/songList/state'
 import { useRoute, useRouter } from '@common/utils/vueRouter'
@@ -41,6 +60,7 @@ import { useRoute, useRouter } from '@common/utils/vueRouter'
 
 const props = withDefaults(defineProps<{
   listInfo: ListInfo
+  searchTable?: boolean
   visibleSource?: boolean
 }>(), {
   visibleSource: false,
@@ -58,16 +78,12 @@ const togglePage = (page: number) => {
   emit('toggle-page', page)
 }
 
+const detailRoute = (info: ListInfoItem) => ({
+  path: '/songList/detail',
+  query: { source: info.source, id: info.id, picUrl: info.img, fromName: route.name as string },
+})
 const toDetail = (info: ListInfoItem) => {
-  void router.push({
-    path: '/songList/detail',
-    query: {
-      source: info.source,
-      id: info.id,
-      picUrl: info.img,
-      fromName: route.name as string,
-    },
-  })
+  void router.push(detailRoute(info))
 }
 
 defineExpose({
@@ -96,6 +112,18 @@ defineExpose({
   position: relative;
 }
 
+.results {
+  table-layout: fixed;
+  td, th {
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  th:first-child { width: 50%; }
+  a { color: inherit; }
+}
 .listContent {
   position: absolute;
   left: 0;

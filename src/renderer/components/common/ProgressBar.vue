@@ -3,7 +3,12 @@
     <div :class="[$style.progressBar, $style.progressBar2, {[$style.barTransition]: isActiveTransition}]" :style="{ transform: `scaleX(${progress || 0})` }" @transitionend="handleTransitionEnd" />
     <div v-show="dragging" :class="[$style.progressBar, $style.progressBar3]" :style="{ transform: `scaleX(${dragProgress || 0})` }" />
   </div>
-  <div ref="dom_progress" :class="$style.progressMask" @mousedown="handleMsDown" />
+  <div
+    ref="dom_progress" :class="$style.progressMask" role="slider" :tabindex="playProgress.maxPlayTime ? 0 : -1"
+    :aria-label="$t('player_progress')" :aria-valuenow="Math.floor(playProgress.nowPlayTime)" :aria-valuemax="playProgress.maxPlayTime"
+    :aria-valuetext="playProgress.nowPlayTimeStr + ' / ' + playProgress.maxPlayTimeStr"
+    @keydown="seek" @mousedown="handleMsDown"
+  />
 </template>
 
 <script>
@@ -80,6 +85,16 @@ export default {
     // }
 
     return {
+      playProgress,
+      seek(event) {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+        const { nowPlayTime, maxPlayTime } = playProgress
+        const times = { ArrowLeft: nowPlayTime - 5, ArrowDown: nowPlayTime - 5, ArrowRight: nowPlayTime + 5, ArrowUp: nowPlayTime + 5, Home: 0, End: maxPlayTime }
+        if (!Object.hasOwn(times, event.key)) return
+        event.preventDefault()
+        event.stopPropagation()
+        setProgress(Math.min(maxPlayTime, Math.max(0, times[event.key])))
+      },
       dom_progress,
       // handleSetProgress,
       dragging,

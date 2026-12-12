@@ -1,10 +1,11 @@
 <template>
-  <material-modal :show="show" teleport="#view" @close="handleClose" @after-enter="$refs.input.focus()">
-    <main :class="$style.main">
+  <material-modal :show="show" :close-btn="false" escape-close teleport="#view" @close="handleClose">
+    <div :class="$style.main">
       <h2>{{ $t('user_api_import_online__title') }}</h2>
       <base-input
-        ref="input"
         v-model="url"
+        autofocus
+        :aria-label="$t('user_api_import_online__input_tip')"
         :class="$style.input"
         type="url"
         :placeholder="$t('user_api_import_online__input_tip')"
@@ -14,7 +15,7 @@
         <base-btn :class="$style.btn" @click="handleClose">{{ $t('btn_close') }}</base-btn>
         <base-btn :class="$style.btn" :disabled="disabled" @click="handleSubmit">{{ btnText }}</base-btn>
       </div>
-    </main>
+    </div>
   </material-modal>
 </template>
 

@@ -3,7 +3,8 @@
     <div
       :class="[$style.popup, {[$style.top]: isShowTop}, {[$style.active]: props.visible}]"
       :style="popupStyle"
-      :aria-hidden="!props.visible"
+      :inert="!props.visible || undefined"
+      @keydown.esc.stop.prevent="closePopup" @keydown.tab="handleTab"
       @click.stop
       @mouseenter="emit('mouseenter', $event)"
       @mouseleave="emit('mouseleave', $event)"
@@ -51,6 +52,20 @@ const popupStyle = reactive({
   left: '0px',
   '--arrow-left': '0px',
 })
+
+const controls = () => Array.from(dom_content.value?.querySelectorAll<HTMLElement>('button:enabled, input:enabled, [role="slider"]') ?? [])
+const focusFirst = () => { controls()[0]?.focus() }
+const closePopup = () => {
+  props.btnEl?.querySelector('button')?.focus()
+  emit('update:visible', false)
+}
+const handleTab = (event: KeyboardEvent) => {
+  const items = controls()
+  if (event.target != (event.shiftKey ? items[0] : items.at(-1))) return
+  closePopup()
+  if (event.shiftKey) event.preventDefault()
+}
+defineExpose({ focusFirst, closePopup })
 
 const arrowHeight = 9
 const arrowWidth = 8

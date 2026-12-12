@@ -71,3 +71,13 @@ publish/assets
 publish/utils/githubToken.js
 
 src/**/*-internal.js
+
+# 本地签名凭据
+*.p12
+*.pfx
+*.p8
+*.cer
+*.keychain
+*.keychain-db
+*.provisionprofile
+.env.local

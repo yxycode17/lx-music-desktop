@@ -1,20 +1,20 @@
 <template>
   <div :class="[$style.tagList, {[$style.active]: popupVisible}]">
-    <div ref="dom_btn" :class="$style.label" @click.stop="handleShow">
+    <button ref="dom_btn" class="plain-button" type="button" :aria-expanded="popupVisible" :class="$style.label" @click.stop="handleShow">
       <span>{{ tagName }}</span>
       <div :class="$style.icon">
         <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 451.847 451.847" space="preserve">
           <use xlink:href="#icon-down" />
         </svg>
       </div>
-    </div>
-    <div :class="$style.popup" :style="popupStyle" :aria-hidden="!popupVisible" @click.stop>
+    </button>
+    <div :class="$style.popup" :style="popupStyle" :inert="!popupVisible || undefined" @keydown.esc.stop.prevent="handleHide(); dom_btn.focus()" @click.stop>
       <div :class="$style.list" class="scroll">
-        <div :class="$style.tag" @click="handleToggleTag('')">{{ $t('default') }}</div>
-        <dl v-for="tagInfo in list" :key="tagInfo.name">
-          <dt :class="$style.type">{{ tagInfo.name }}</dt>
-          <dd v-for="tag in tagInfo.list" :key="tag.id" :class="$style.tag" @click="handleToggleTag(tag.id)">{{ tag.name }}</dd>
-        </dl>
+        <button type="button" class="plain-button" :class="$style.tag" @click="handleToggleTag('')">{{ $t('default') }}</button>
+        <div v-for="tagInfo in list" :key="tagInfo.name">
+          <h3 :class="$style.type">{{ tagInfo.name }}</h3>
+          <button v-for="tag in tagInfo.list" :key="tag.id" type="button" class="plain-button" :class="$style.tag" @click="handleToggleTag(tag.id)">{{ tag.name }}</button>
+        </div>
       </div>
     </div>
   </div>
@@ -57,6 +57,7 @@ const handleToggleTag = (id) => {
     },
   })
   handleHide()
+  dom_btn.value?.focus()
 }
 watch(() => props.source, async(source) => {
   if (!source) return

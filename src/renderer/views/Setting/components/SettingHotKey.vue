@@ -1,310 +1,266 @@
-<template lang="pug">
-dt#hot_key {{ $t('setting__hot_key') }}
-dd
-  h3#hot_key_local_title {{ $t('setting__hot_key_local_title') }}
-  div
-    base-checkbox(id="setting_download_hotKeyLocal" v-model="current_hot_key.local.enable" :label="$t('setting__is_enable')" @change="handleHotKeySaveConfig")
-  div(:class="$style.hotKeyContainer" :style="{ opacity: current_hot_key.local.enable ? 1 : .6 }")
-    div(v-for="(item, index) in allHotKeys.local" :key="index" :class="$style.hotKeyItem")
-      h4(:class="$style.hotKeyItemTitle") {{ $t('setting__hot_key_' + item.name) }}
-      base-input(
-        :class="$style.hotKeyItemInput" readonly :auto-paste="false"
-        :placeholder="$t('setting__hot_key_unset_input')" :value="hotKeyConfig.local[item.name] && formatHotKeyName(hotKeyConfig.local[item.name].key)"
-        @keyup.prevent
-        @focus="handleHotKeyFocus($event, item, 'local')"
-        @blur="handleHotKeyBlur($event, item, 'local')")
-dd
-  h3#hot_key_global_title {{ $t('setting__hot_key_global_title') }}
-  div
-    base-checkbox(id="setting_download_hotKeyGlobal" v-model="current_hot_key.global.enable" :label="$t('setting__is_enable')" @change="handleEnableHotKey")
-  div(:class="$style.hotKeyContainer" :style="{ opacity: current_hot_key.global.enable ? 1 : .6 }")
-    div(v-for="(item, index) in allHotKeys.global" :key="index" :class="$style.hotKeyItem")
-      h4(:class="$style.hotKeyItemTitle") {{ $t('setting__hot_key_' + item.name) }}
-      base-input(
-        :class="[$style.hotKeyItemInput, hotKeyConfig.global[item.name] && hotKeyStatus[hotKeyConfig.global[item.name].key] && hotKeyStatus[hotKeyConfig.global[item.name].key].status === false ? $style.hotKeyFailed : null]"
-        :value="hotKeyConfig.global[item.name] && formatHotKeyName(hotKeyConfig.global[item.name].key)" :auto-paste="false" readonly :placeholder="$t('setting__hot_key_unset_input')" @input.prevent
-        @focus="handleHotKeyFocus($event, item, 'global')"
-        @blur="handleHotKeyBlur($event, item, 'global')")
+<template>
+  <dt id="hot_key">{{ $t('setting__hot_key') }}</dt>
+  <dd>
+    <base-checkbox id="manual-hotkey" v-model="manual" :label="$t('hot_manual')" />
+    <p id="hotkey-help">{{ $t(manual ? 'hot_manual_help' : 'hot_help') }}</p>
+    <p class="sr-only" role="status" aria-atomic="true">{{ message }}</p>
+    <p role="alert" aria-atomic="true">{{ editorOpen ? '' : error }}</p>
+  </dd>
+  <dd v-for="(items, type) in allHotKeys" :key="type">
+    <h3 :id="'hot_key_' + type + '_title'">{{ scope(type) }}</h3>
+    <div>
+      <base-checkbox
+        :id="'enable-' + type" :model-value="config[type].enable" :label="$t('setting__is_enable')"
+        :aria-label="$t('setting__is_enable') + ' ' + scope(type)" @change="toggle(type, $event)"
+      />
+    </div>
+    <div :class="$style.keys" :style="{ opacity: config[type].enable ? 1 : 0.75 }">
+      <button
+        v-for="item in items" :key="item.name" type="button" class="plain-button"
+        :class="$style.key" :aria-label="[scope(type), title(item), display(type, item)].join(' ')"
+        :aria-describedby="recording === item ? 'hotkey-help' : undefined"
+        @click="start(type, item, $event)" @keydown.stop="capture($event, type, item)" @keyup.stop
+        @blur="cancelRecording"
+      >
+        <span>{{ title(item) }}</span>
+        <span>{{ display(type, item) }}</span>
+      </button>
+    </div>
+  </dd>
+  <dd>
+    <dialog ref="dialog" :class="$style.editor" aria-labelledby="hotkey-title" aria-describedby="pending-hotkey hotkey-conflict" @keydown.stop @keyup.stop @cancel.prevent="cancelEdit">
+      <template v-if="edit">
+        <h3 id="hotkey-title">{{ scope(edit.type) }} · {{ title(edit.item) }}</h3>
+        <p id="pending-hotkey">{{ $t('hot_pending') }} {{ format(draft) }}</p>
+        <label v-for="key in modifiers" :key="key"><input v-model="checked" type="checkbox" :value="key"> {{ keyName(key) }}</label>
+        <label>
+          {{ $t('hot_key') }}
+          <select v-model="mainKey">
+            <option value="">{{ $t('setting__hot_key_unset_input') }}</option>
+            <option v-for="key in options" :key="key" :value="key">{{ keyName(key) }}</option>
+          </select>
+        </label>
+        <p id="hotkey-conflict" role="alert" aria-atomic="true">{{ editorOpen ? conflict || error : '' }}</p>
+        <base-btn :disabled="saving || !!conflict" @click="save(edit.type, edit.item, draft)">{{ $t('btn_save') }}</base-btn>
+        <base-btn :disabled="saving" @click="mainKey = ''">{{ $t('hot_clear') }}</base-btn>
+        <base-btn :disabled="saving" @click="cancelEdit">{{ $t('btn_cancel') }}</base-btn>
+      </template>
+    </dialog>
+  </dd>
 </template>
 
-<script>
-import { ref, onBeforeUnmount, toRaw, shallowReactive } from '@common/utils/vueTools'
+<script setup>
+import { ref, shallowRef, computed, watch, onBeforeUnmount, nextTick, toRaw } from 'vue'
 import { allHotKeys, hotKeySetEnable, hotKeySetConfig, hotKeyGetStatus } from '@renderer/utils/ipc'
-import { isMac } from '@common/utils'
+import { isMac, isWin } from '@common/utils'
 import { useI18n } from '@renderer/plugins/i18n'
+import { mainKeyName } from '@renderer/utils/keyBind'
 
+const t = useI18n()
+const scope = type => t('setting__hot_key_' + type + '_title')
+const title = item => t('setting__hot_key_' + item.name)
+const modifiers = isMac ? ['ctrl', 'shift', 'alt', 'mod'] : ['mod', 'shift', 'alt', 'meta']
+const names = {
+  mod: isMac ? 'Command' : 'Ctrl',
+  ctrl: isMac ? 'Control' : 'Ctrl',
+  alt: isMac ? 'Option' : 'Alt',
+  meta: isMac ? 'Command' : isWin ? 'Windows' : 'Super',
+  enter: isMac ? 'Return' : 'Enter',
+  arrowup: 'Arrow Up',
+  arrowdown: 'Arrow Down',
+  arrowleft: 'Arrow Left',
+  arrowright: 'Arrow Right',
+}
+const keyName = key => names[key] ?? key.charAt(0).toUpperCase() + key.slice(1)
+// 旧配置可能把 Command 写在 Option 前，比较时忽略修饰键顺序。
+const canonical = key => key.split('+').sort().join('+')
+const format = key => key ? key.split('+').map(keyName).join(' + ') : t('setting__hot_key_unset_input')
+const config = ref(structuredClone(window.lx.appHotKeyConfig))
+const status = shallowRef(new Map())
+const manual = ref(false)
+const recording = shallowRef(null)
+const dialog = ref(null)
+const editorOpen = ref(false)
+const edit = shallowRef(null)
+const checked = ref([])
+const mainKey = ref('')
+const saving = ref(false)
+const message = ref('')
+const error = ref('')
+const draft = computed(() => mainKey.value ? [...modifiers.filter(k => checked.value.includes(k)), mainKey.value].join('+') : '')
+const options = computed(() => [...new Set([
+  ...'abcdefghijklmnopqrstuvwxyz0123456789-=[];,./',
+  ...Array.from({ length: 24 }, (_, i) => 'f' + (i + 1)),
+  'space', 'enter', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'home', 'end', 'pageup', 'pagedown',
+  ...(mainKey.value ? [mainKey.value] : []),
+])])
+const binding = (type, item) => Object.keys(config.value[type].keys).find(key => config.value[type].keys[key].name == item.name)
+const display = (type, item) => {
+  if (recording.value === item) return t('hot_recording')
+  const key = binding(type, item)
+  return type == 'global' && config.value.global.enable && status.value.get(key)?.status === false
+    ? format(key) + ' ' + t('hot_failed')
+    : format(key)
+}
+const refresh = async() => {
+  status.value = await hotKeyGetStatus()
+}
+void refresh()
 
-const formatHotKeyName = (name) => {
-  if (name.includes('arrow')) {
-    name = name.replace(/arrow(left|right|up|down)/, s => {
-      switch (s) {
-        case 'arrowleft': return '←'
-        case 'arrowright': return '→'
-        case 'arrowup': return '↑'
-        case 'arrowdown': return '↓'
-      }
-    })
+const stop = () => {
+  if (!recording.value) return
+  recording.value = null
+  window.lx.isEditingHotKey = false
+  void hotKeySetEnable(true).then(refresh)
+}
+const cancelRecording = () => {
+  if (!recording.value) return
+  stop()
+  message.value = t('hot_cancelled')
+}
+const openEditor = async(type, item, key) => {
+  stop()
+  const parts = key ? key.split('+') : []
+  mainKey.value = parts.pop() || ''
+  checked.value = parts
+  error.value = ''
+  edit.value = { type, item }
+  await nextTick()
+  dialog.value?.showModal()
+  editorOpen.value = true
+}
+const start = async(type, item, event) => {
+  if (saving.value) return
+  if (recording.value) { cancelRecording(); return }
+  error.value = ''
+  event.currentTarget.focus()
+  if (manual.value) return openEditor(type, item, binding(type, item))
+  recording.value = item
+  window.lx.isEditingHotKey = true
+  message.value = title(item) + ' ' + t('hot_recording')
+  void hotKeySetEnable(false).catch(cancelRecording)
+}
+const capture = (event, type, item) => {
+  if (event.key == 'Tab') { cancelRecording(); return }
+  if (saving.value || event.repeat || event.isComposing || (isMac && event.altKey && event.ctrlKey)) {
+    event.preventDefault()
+    return
   }
-  if (name.includes('mod')) name = name.replace('mod', isMac ? 'Command' : 'Ctrl')
-  name = name.replace(/(\+|^)[a-z]/g, l => l.toUpperCase())
-  if (name.length > 1) name = name.replace(/\+/g, ' + ')
-  return name
+  const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+  if (plain && ['Backspace', 'Delete'].includes(event.key)) {
+    event.preventDefault()
+    stop()
+    void save(type, item, '')
+    return
+  }
+  if (!recording.value) return
+  event.preventDefault()
+  if (event.key == 'Escape') { cancelRecording(); return }
+  if (['Control', 'Meta', 'Shift', 'Alt', 'CapsLock', 'Fn', 'AltGraph', 'Dead', 'Process', 'Unidentified'].includes(event.key)) return
+  const key = mainKeyName(event)
+  if (!key || key.includes('+')) return
+  const flags = [event.ctrlKey, event.shiftKey, event.altKey, event.metaKey]
+  stop()
+  void save(type, item, [...modifiers.filter((_, i) => flags[i]), key].join('+'))
 }
-
-export default {
-  name: 'SettingHotKey',
-  setup() {
-    const t = useI18n()
-    const current_hot_key = ref({
-      local: {
-        enable: false,
-        keys: {},
-      },
-      global: {
-        enable: false,
-        keys: {},
-      },
-    })
-
-    const hotKeyConfig = ref({
-      local: {},
-      global: {},
-    })
-
-    const hotKeyStatus = ref({})
-    let isEditHotKey = false
-    let hotKeyTargetInput
-    let newHotKey
-    let tip
-
-    const initHotKeyConfig = () => {
-      let config = {}
-      for (const [type, typeInfo] of Object.entries(current_hot_key.value)) {
-        let configInfo = config[type] = {}
-        for (const [key, info] of Object.entries(typeInfo.keys)) {
-          if (!info.name) continue
-          configInfo[info.name] = shallowReactive({
-            key,
-            info,
-          })
-        }
-      }
-      hotKeyConfig.value = config
-    }
-
-    const handleHotKeyFocus = (event, info, type) => {
-      setTimeout(async() => {
-        await hotKeySetEnable(false)
-        window.lx.isEditingHotKey = true
-        isEditHotKey = true
-        let config = hotKeyConfig.value[type][info.name]
-        newHotKey = config?.key
-        hotKeyTargetInput = event.target
-        event.target.value = tip = t('setting__hot_key_tip_input')
-      })
-    }
-
-    const handleHotKeyBlur = (event, info, type) => {
-      setTimeout(async() => {
-        await hotKeySetEnable(true)
-        window.lx.isEditingHotKey = false
-        isEditHotKey = false
-        const prevInput = hotKeyTargetInput
-        hotKeyTargetInput = null
-        if (prevInput?.value == tip) {
-          prevInput.value = newHotKey ? formatHotKeyName(newHotKey) : ''
-          return
-        }
-        let config = hotKeyConfig.value[type][info.name]
-        let originKey
-        if (type == 'global' && newHotKey && current_hot_key.value.global.enable) {
-          try {
-            await hotKeySetConfig({
-              action: 'register',
-              data: {
-                key: newHotKey,
-                info,
-              },
-            })
-          } catch (error) {
-            console.log(error)
-            return
-          }
-        }
-        if (config) {
-          if (config.key == newHotKey) return
-          originKey = config.key
-          // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
-          delete current_hot_key.value[type].keys[config.key]
-        } else if (!newHotKey) return
-
-        if (newHotKey) {
-          for (const [tempType, tempInfo] of Object.entries(current_hot_key.value)) {
-            if (tempType == type) continue
-            config = tempInfo.keys[newHotKey]
-            if (config) {
-              console.log(newHotKey, info, config, info.name, config.name)
-              // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
-              delete current_hot_key.value[tempType].keys[newHotKey]
-              break
-            }
-          }
-          current_hot_key.value[type].keys[newHotKey] = info
-        }
-
-        initHotKeyConfig()
-        // console.log(this.current_hot_key.global.keys)
-        if (originKey && current_hot_key.value.global.enable) {
-          try {
-            await hotKeySetConfig({
-              action: 'unregister',
-              data: originKey,
-            })
-          } catch (error) {
-            console.log(error)
-          }
-        }
-        await handleHotKeySaveConfig()
-        await getHotKeyStatus()
-      })
-    }
-
-    const handleKeyDown = ({ event, keys, key, type }) => {
-      // if (!event || event.repeat) return
-      if (!event || event.repeat || type == 'up' || !isEditHotKey) return
-      event.preventDefault()
-      // console.log(event, key)
-      switch (key) {
-        case 'delete':
-        case 'backspace':
-          key = ''
-          break
-      }
-      hotKeyTargetInput.value = formatHotKeyName(key)
-      // console.log(keys, key, type)
-      newHotKey = key
-    }
-    // const handleUpdateHotKeyConfig = (config) => {
-    //   // console.log(config)
-    //   for (const [type, info] of Object.entries(config)) {
-    //     current_hot_key.value[type] = info
-    //   }
-    // }
-    const handleHotKeySaveConfig = async() => {
-      // console.log(this.current_hot_key)
-      await hotKeySetConfig({
-        action: 'config',
-        data: toRaw(current_hot_key.value),
-      })
-    }
-    const handleEnableHotKey = async() => {
-      await hotKeySetConfig({
-        action: 'enable',
-        data: current_hot_key.value.global.enable,
-      })
-      await handleHotKeySaveConfig()
-      await getHotKeyStatus()
-    }
-    const getHotKeyStatus = async() => {
-      return hotKeyGetStatus().then(status => {
-        // console.log(status)
-        hotKeyStatus.value = status
-        return status
-      })
-    }
-
-    current_hot_key.value = window.lx.appHotKeyConfig
-    initHotKeyConfig()
-    void getHotKeyStatus()
-
-    window.app_event.on('keyDown', handleKeyDown)
-
-    onBeforeUnmount(() => {
-      window.app_event.off('keyDown', handleKeyDown)
-    })
-
-    return {
-      // appSetting,
-      allHotKeys,
-      current_hot_key,
-      hotKeyConfig,
-      hotKeyStatus,
-      handleHotKeyFocus,
-      handleHotKeyBlur,
-      handleEnableHotKey,
-      formatHotKeyName,
-      handleHotKeySaveConfig,
-    }
-  },
+const cancelEdit = () => {
+  if (saving.value) return
+  dialog.value.close()
+  error.value = ''
+  editorOpen.value = false
+  edit.value = null
+  message.value = t('hot_cancelled')
 }
+const persist = async next => {
+  await hotKeySetConfig({ action: 'config', data: next })
+  config.value = next
+}
+const toggle = async(type, enable) => {
+  const next = structuredClone(toRaw(config.value))
+  next[type].enable = enable
+  await persist(next)
+  if (type == 'global') {
+    await hotKeySetConfig({ action: 'enable', data: enable })
+    await refresh()
+  }
+}
+const getConflict = (type, item, requested) => {
+  if (!requested) return ''
+  for (const [group, data] of Object.entries(config.value)) {
+    for (const [key, owner] of Object.entries(data.keys)) {
+      if (group == type && owner.name == item.name) continue
+      if (canonical(key) != canonical(requested)) continue
+      return t('hot_conflict', { key: format(requested), scope: scope(group), action: title(owner) })
+    }
+  }
+  return ''
+}
+const conflict = computed(() => edit.value ? getConflict(edit.value.type, edit.value.item, draft.value) : '')
+watch(draft, () => { error.value = '' })
+
+const save = async(type, item, requested) => {
+  message.value = ''
+  error.value = getConflict(type, item, requested)
+  if (error.value) return
+  const previous = binding(type, item)
+  const key = previous && canonical(previous) == canonical(requested) ? previous : requested
+  const next = structuredClone(toRaw(config.value))
+  if (previous) Reflect.deleteProperty(next[type].keys, previous)
+  if (key) next[type].keys[key] = item
+  saving.value = true
+  try {
+    const global = type == 'global' && next.global.enable
+    if (global && key && !await hotKeySetConfig({ action: 'register', data: { key, info: item } })) {
+      error.value = t('hot_register_failed', { key: format(key) })
+      return
+    }
+    await persist(next)
+    if (global && previous && previous != key) await hotKeySetConfig({ action: 'unregister', data: previous })
+    await refresh()
+    if (dialog.value?.open) dialog.value.close()
+    editorOpen.value = false
+    edit.value = null
+    message.value = [title(item), t('hot_saved'), format(key)].join(' ')
+  } catch {
+    error.value = t('hot_failed')
+  } finally {
+    saving.value = false
+  }
+}
+window.addEventListener('blur', cancelRecording)
+onBeforeUnmount(() => {
+  window.removeEventListener('blur', cancelRecording)
+  stop()
+})
 </script>
 
 <style lang="less" module>
-@import '@renderer/assets/styles/layout.less';
-
-.hotKeyContainer {
-  display: flex;
-  flex-flow: row wrap;
-  // margin-top: -15px;
-  margin-bottom: 15px;
-  transition: opacity @transition-normal;
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 12px;
+  margin: 15px 0;
 }
-.hotKeyItem {
-  width: 30%;
-  padding-right: 35px;
-  margin-top: 15px;
-  box-sizing: border-box;
-}
-.hotKeyItemTitle {
-  .mixin-ellipsis-1();
-  padding-bottom: 5px;
-  color: var(--color-font-label);
+.key {
+  cursor: pointer;
   font-size: 12px;
-}
-.hotKeyItemInput {
-  width: 100%;
-  box-sizing: border-box;
-  // font-family: monospace;
-  &:focus {
-    background-color: var(--color-primary-background-active);
-    text-decoration: none;
-  }
-  &::placeholder {
-    color: var(--color-200) !important;
+  span { display: block; overflow-wrap: anywhere; }
+  span + span {
+    padding: 6px;
+    margin-top: 4px;
+    border-radius: 4px;
+    background: var(--color-button-background);
   }
 }
-.hotKeyFailed {
-  text-decoration: line-through;
+.editor {
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .3);
+  &::backdrop { background: rgba(0, 0, 0, .32); }
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-content-background);
+  color: var(--color-font);
+  padding: 20px;
+  label, button { margin-right: 10px; }
+  p { margin: 12px 0; }
 }
-
-// .delLine {
-//   position: relative;
-//   &:before {
-//     display: block;
-//     height: 1px;
-//     position: absolute;
-//     width: 110%;
-//     content: ' ';
-//     left: 0;
-//     background-color: #000;
-//     transform: rotate(-24deg);
-//     transform-origin: 0;
-//     top: 83%;
-//     z-index: 1;
-//   }
-//   &:after {
-//     display: block;
-//     height: 1px;
-//     position: absolute;
-//     width: 110%;
-//     content: ' ';
-//     left: 0;
-//     background-color: #000;
-//     transform: rotate(23deg);
-//     transform-origin: 0px;
-//     top: 2px;
-//     z-index: 1;
-//   }
-// }
-
 </style>

@@ -1,3 +1,4 @@
+import { announceError } from '@renderer/store/announcement'
 import { isEmpty, setPause, setPlay, setResource, setStop } from '@renderer/plugins/player'
 import { isPlay, playedList, playInfo, playMusicInfo, tempPlayList, musicInfo as _musicInfo } from '@renderer/store/player/state'
 import {
@@ -136,6 +137,7 @@ export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   }).catch((err: any) => {
     console.log(err)
     setAllStatus(err.message)
+    announceError(err.message)
     window.app_event.error()
     if (appSetting['player.autoSkipOnError']) addDelayNextTimeout()
   }).finally(() => {

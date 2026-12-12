@@ -27,6 +27,7 @@ initGlobalData()
 initSingleInstanceHandle()
 applyElectronEnvParams()
 setUserDataPath()
+app.setName('LX Music Accessible')
 registerDeeplink(init)
 listenerAppEvent(init)
 

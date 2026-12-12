@@ -1,3 +1,4 @@
+import { announceError } from '@renderer/store/announcement'
 import {
   downloadTasksGet,
   // downloadListClear,
@@ -126,6 +127,7 @@ const setStatus = (downloadInfo: LX.Download.ListItem, status: LX.Download.Downl
 
   if (status == DOWNLOAD_STATUS.COMPLETED) downloadInfo.isComplate = true
   downloadInfo.statusText = statusText
+  if (status == DOWNLOAD_STATUS.ERROR) announceError(downloadInfo.metadata.musicInfo.name + ' ' + statusText)
   downloadInfo.status = status
   throttleUpdateTask([downloadInfo])
 }

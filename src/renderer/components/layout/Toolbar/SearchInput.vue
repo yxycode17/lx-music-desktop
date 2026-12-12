@@ -36,25 +36,27 @@ export default {
       }
     })
 
-    watch(_searchText, (newValue, oldValue) => {
+    watch(_searchText, newValue => {
       searchText.value = newValue
-      if (newValue !== searchText.value) searchText.value = newValue
     })
     watch(searchText, () => {
+      tipList.value = []
       handleTipSearch()
     })
 
 
     const tipSearch = debounce(async() => {
-      if (searchText.value === '' && prevTempSearchSource) {
+      const query = searchText.value
+      if (!query) {
         tipList.value = []
-        music[prevTempSearchSource].tipSearch.cancelTipSearch()
+        if (prevTempSearchSource) music[prevTempSearchSource].tipSearch.cancelTipSearch()
         return
       }
       const { temp_source } = await getSearchSetting()
+      if (query != searchText.value) return
       prevTempSearchSource ||= temp_source
-      music[prevTempSearchSource].tipSearch.search(searchText.value).then(list => {
-        tipList.value = list
+      music[prevTempSearchSource].tipSearch.search(query).then(list => {
+        if (query == searchText.value) tipList.value = list
       }).catch(() => {})
     }, 50)
 
@@ -69,14 +71,12 @@ export default {
         setSearchText('')
         return
       }
-      setTimeout(() => {
-        router.push({
-          path: '/search',
-          query: {
-            text: searchText.value,
-          },
-        }).catch(_ => _)
-      }, searchText.value ? 200 : 0)
+      const text = searchText.value
+      if (route.path == '/search' && text && route.query.text == text && !route.query.page) {
+        document.querySelector('#view tbody :is(button, a)')?.focus()
+        return
+      }
+      void router.push({ path: '/search', query: { text } }).catch(() => {})
     }
 
     const handleEvent = ({ action, data }) => {
@@ -86,11 +86,15 @@ export default {
           visibleList.value ||= true
           if (searchText.value) handleTipSearch()
           break
+        case 'open':
+          visibleList.value = true
+          break
         case 'blur':
           isFocused = false
-          setTimeout(() => {
-            visibleList.value &&= false
-          }, 50)
+          visibleList.value = false
+          break
+        case 'dismiss':
+          visibleList.value = false
           break
         case 'submit':
           handleSearch()

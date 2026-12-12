@@ -3,7 +3,7 @@
     <main class="scroll" :class="$style.main">
       <h2>{{ $t('songlist__import_input_title') }}</h2>
       <div :class="$style.inputContent">
-        <base-selection v-model="source" :class="$style.select" :list="props.sourceList" item-key="id" item-name="name" />
+        <base-selection v-model="source" :aria-label="$t('list_sort_modal_by_source')" :class="$style.select" :list="props.sourceList" item-key="id" item-name="name" />
         <base-input
           ref="input"
           v-model.trim="text"

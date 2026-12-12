@@ -10,7 +10,7 @@ const afterPack = require('./build-after-pack')
 */
 const options = {
   appId: 'cn.toside.music.desktop',
-  productName: 'lx-music-desktop',
+  productName: 'LX Music Accessible',
   beforePack,
   afterPack,
   protocols: {
@@ -70,7 +70,7 @@ const winOptions = {
     allowToChangeInstallationDirectory: true,
     // differentialPackage: true,
     license: './licenses/license.rtf',
-    shortcutName: 'LX Music',
+    shortcutName: 'LX Music Accessible',
   },
 }
 /**
@@ -89,9 +89,9 @@ const linuxOptions = {
       // https://specifications.freedesktop.org/desktop-entry-spec/latest/example.html
       // https://developer.gnome.org/documentation/guidelines/maintainer/integrating.html#desktop-files
       entry: {
-        Name: 'LX Music',
-        'Name[zh_CN]': 'LX Music',
-        'Name[zh_TW]': 'LX Music',
+        Name: 'LX Music Accessible',
+        'Name[zh_CN]': 'LX Music Accessible',
+        'Name[zh_TW]': 'LX Music Accessible',
         Encoding: 'UTF-8',
         MimeType: 'x-scheme-handler/lxmusic',
         StartupNotify: 'false',
@@ -304,6 +304,14 @@ const params = {}
 for (const param of process.argv.slice(2)) {
   const [name, value] = param.split('=')
   params[name] = value
+}
+
+if (params.target == 'mac' && params.local == 'true') {
+  params.arch = process.arch
+  if (process.env.LX_ELECTRON_DIST) options.electronDist = process.env.LX_ELECTRON_DIST
+  macOptions.mac.identity = process.env.CSC_NAME || 'Apple Development:'
+  macOptions.mac.forceCodeSigning = true
+  macOptions.mac.notarize = false
 }
 
 if (params.target == null) throw new Error('Missing target')

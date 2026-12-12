@@ -1,5 +1,5 @@
 <template>
-  <material-modal :show="show" :bg-close="bgClose" :teleport="teleport" @close="handleClose">
+  <material-modal :show="show" :dialog-title="$t('list__download')" :bg-close="bgClose" :teleport="teleport" @close="handleClose">
     <main :class="$style.main">
       <h2>{{ info.name }}<br>{{ info.singer }}</h2>
       <base-btn v-for="quality in qualitys" :key="quality.type" :class="$style.btn" @click="handleClick(quality.type)">

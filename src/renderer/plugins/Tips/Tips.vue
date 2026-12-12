@@ -2,7 +2,7 @@
   <transition name="tips-fade" @after-leave="afterLeave">
     <div
       v-show="visible" ref="dom_tips" :style="{ left: position.left + 'px' , top: position.top + 'px', transform, maxWidth, }"
-      :class="$style.tips" role="presentation"
+      :class="$style.tips" aria-hidden="true"
     >
       {{ message }}
     </div>

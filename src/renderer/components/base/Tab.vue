@@ -1,9 +1,10 @@
 <template>
   <ul :class="[$style.list, $style[align]]" role="tablist">
     <li
-      v-for="item in list"
-      :key="item[itemKey]" :class="[$style.listItem, {[$style.active]: modelValue == item[itemKey]}]" tabindex="-1" role="tab"
-      :aria-label="item[itemLabel]" ignore-tip :aria-selected="modelValue == item[itemKey]" @click="handleToggle(item[itemKey])"
+      v-for="(item, index) in list"
+      :key="item[itemKey]" :class="[$style.listItem, {[$style.active]: modelValue == item[itemKey]}]" :tabindex="modelValue == item[itemKey] ? 0 : -1" role="tab"
+      :aria-label="item[itemLabel]"
+      ignore-tip :aria-selected="modelValue == item[itemKey]" @keydown="onKey($event, index)" @click="handleToggle(item[itemKey])"
     >
       <span :class="$style.label">{{ item[itemLabel] }}</span>
     </li>
@@ -45,7 +46,26 @@ export default {
       emit('change', id)
     }
 
+    const onKey = (event, index) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      const count = props.list.length
+      switch (event.key) {
+        case 'ArrowRight': index = (index + 1) % count; break
+        case 'ArrowLeft': index = (index + count - 1) % count; break
+        case 'Home': index = 0; break
+        case 'End': index = count - 1; break
+        case 'Enter':
+        case ' ': break
+        default: return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      event.currentTarget.parentElement.children[index].focus()
+      handleToggle(props.list[index][props.itemKey])
+    }
+
     return {
+      onKey,
       handleToggle,
     }
   },

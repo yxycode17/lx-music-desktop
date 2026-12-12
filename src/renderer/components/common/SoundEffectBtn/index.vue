@@ -4,7 +4,7 @@
       <use xlink:href="#icon-tune-variant" />
     </svg>
   </button>
-  <material-modal :show="visible" bg-close="bg-close" :teleport="teleport" @close="visible = false">
+  <material-modal :dialog-title="$t('player__sound_effect')" :show="visible" bg-close="bg-close" :teleport="teleport" @close="visible = false">
     <!-- <main :class="$style.main"> -->
     <!-- <h2 :class="$style.title">{{ $t('theme_edit_modal__title') }}</h2> -->
     <div :class="$style.content">

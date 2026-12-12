@@ -1,3 +1,4 @@
+import { announceError } from '@renderer/store/announcement'
 import { onBeforeUnmount } from '@common/utils/vueTools'
 import { useI18n } from '@renderer/plugins/i18n'
 import { musicInfo, playMusicInfo } from '@renderer/store/player/state'
@@ -100,6 +101,7 @@ export default () => {
         void playNext(true)
       } else {
         setAllStatus(t('player__error'))
+        announceError(t('player__error'))
         setTimeout(addDelayNextTimeout)
       }
     }

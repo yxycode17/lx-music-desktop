@@ -1,7 +1,19 @@
 <template>
   <div :class="$style.songList">
     <!-- <transition enter-active-class="animated-fast fadeIn" leave-active-class="animated-fast fadeOut"> -->
-    <div :class="$style.list">
+    <template v-if="searchTable">
+      <SearchTable
+        v-show="!noItem" ref="listRef" :list="list" :buttons="actionButtonsVisible" :height="listItemHeight"
+        :selected="selectedList" :current="rightClickSelectedIndex"
+        @row="handleListItemClick" @menu="handleListItemRightClick" @action="handleListBtnClick"
+      >
+        <div :class="$style.pagination">
+          <material-pagination :count="total" :limit="limit" :page="page" @btn-click="$emit('togglePage', $event)" />
+        </div>
+      </SearchTable>
+      <p v-if="noItem" :class="$style.noitem">{{ noItem }}</p>
+    </template>
+    <div v-else :class="$style.list">
       <div class="thead">
         <table>
           <thead>
@@ -94,14 +106,15 @@
     <common-list-add-multiple-modal v-model:show="isShowListAddMultiple" :music-list="selectedList" teleport="#view" @confirm="removeAllSelect" />
     <common-download-modal v-model:show="isShowDownload" :music-info="selectedDownloadMusicInfo" teleport="#view" />
     <common-download-multiple-modal v-model:show="isShowDownloadMultiple" :list="selectedList" teleport="#view" @confirm="removeAllSelect" />
-    <base-menu v-model="isShowItemMenu" :menus="menus" :xy="menuLocation" item-name="name" @menu-click="handleMenuClick" />
+    <base-menu v-model="isShowItemMenu" :aria-label="list[rightClickSelectedIndex]?.name" :menus="menus" :xy="menuLocation" item-name="name" @menu-click="handleMenuClick" />
   </div>
 </template>
 
 <script>
 import { clipboardWriteText } from '@common/utils/electron'
 import { assertApiSupport } from '@renderer/store/utils'
-import { ref } from '@common/utils/vueTools'
+import { ref, computed } from '@common/utils/vueTools'
+import SearchTable from './SearchTable.vue'
 import useList from './useList'
 import useMenu from './useMenu'
 import usePlay from './usePlay'
@@ -111,7 +124,9 @@ import useMusicActions from './useMusicActions'
 import { appSetting } from '@renderer/store/setting'
 export default {
   name: 'MaterialOnlineList',
+  components: { SearchTable },
   props: {
+    searchTable: Boolean,
     list: {
       type: Array,
       default() {
@@ -145,7 +160,7 @@ export default {
   },
   emits: ['show-menu', 'play-list', 'togglePage'],
   setup(props, { emit }) {
-    const actionButtonsVisible = appSetting['list.actionButtonsVisible']
+    const actionButtonsVisible = computed(() => appSetting['list.actionButtonsVisible'])
     const rightClickSelectedIndex = ref(-1)
     const dom_listContent = ref(null)
     const listRef = ref(null)

@@ -1,12 +1,12 @@
 <template lang="pug">
-div.comment(ref="dom_container" :class="$style.comment")
+div.comment(ref="dom_container" :inert="!show || undefined" :class="$style.comment")
   div(:class="$style.commentHeader")
     h3 {{ $t('comment__title', { name: currentMusicInfo.name }) }}
     div(:class="$style.commentHeaderBtns")
-      div(:class="$style.commentHeaderBtn" :aria-label="$t('comment__refresh')" @click="handleShowComment")
+      button.plain-button(type="button" :class="$style.commentHeaderBtn" :aria-label="$t('comment__refresh')" @click="handleShowComment")
         svg(version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" style="transform: rotate(45deg);" viewBox="0 0 24 24" space="preserve")
           use(xlink:href="#icon-refresh")
-      div(:class="$style.commentHeaderBtn" @click="$emit('close')")
+      button.plain-button(type="button" :class="$style.commentHeaderBtn" :aria-label="$t('btn_close')" @click="$emit('close')")
         svg(version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve")
           use(xlink:href="#icon-close")
 
@@ -15,9 +15,9 @@ div.comment(ref="dom_container" :class="$style.comment")
       header(:class="$style.tab_header")
         button(type="button" :class="[$style.commentType, { [$style.active]: tabActiveId == 'hot' }]" @click="handleToggleTab('hot')") {{ $t('comment__hot_title') }} ({{ hotComment.total }})
         button(type="button" :class="[$style.commentType, { [$style.active]: tabActiveId == 'new' }]" @click="handleToggleTab('new')") {{ $t('comment__new_title') }} ({{ newComment.total }})
-      main(ref="dom_tabMain" :class="$style.tab_main")
+      div(ref="dom_tabMain" :class="$style.tab_main")
         div(:class="$style.tab_content")
-          div.scroll(ref="dom_commentHot" :class="$style.tab_content_scroll")
+          div.scroll(ref="dom_commentHot" :inert="tabActiveId != 'hot' || undefined" :class="$style.tab_content_scroll")
             p(v-if="hotComment.isLoadError" :class="$style.commentLabel" style="cursor: pointer;" @click="handleGetHotComment(currentMusicInfo, hotComment.nextPage, hotComment.limit)") {{ $t('comment__hot_load_error') }}
             p(v-else-if="hotComment.isLoading && !hotComment.list.length" :class="$style.commentLabel") {{ $t('comment__hot_loading') }}
             comment-floor(v-if="!hotComment.isLoadError && hotComment.list.length" :class="[$style.commentFloor, hotComment.isLoading ? $style.loading : null]" :comments="hotComment.list")
@@ -25,7 +25,7 @@ div.comment(ref="dom_container" :class="$style.comment")
             div(:class="$style.pagination")
               material-pagination(:count="hotComment.total" :btn-length="5" :limit="hotComment.limit" :page="hotComment.page" @btn-click="handleToggleHotCommentPage")
         div(:class="$style.tab_content")
-          div.scroll(ref="dom_commentNew" :class="$style.tab_content_scroll")
+          div.scroll(ref="dom_commentNew" :inert="tabActiveId != 'new' || undefined" :class="$style.tab_content_scroll")
             p(v-if="newComment.isLoadError" :class="$style.commentLabel" style="cursor: pointer;" @click="handleGetNewComment(currentMusicInfo, newComment.nextPage, newComment.limit)") {{ $t('comment__new_load_error') }}
             p(v-else-if="newComment.isLoading && !newComment.list.length" :class="$style.commentLabel") {{ $t('comment__new_loading') }}
             comment-floor(v-if="!newComment.isLoadError && newComment.list.length" :class="[$style.commentFloor, newComment.isLoading ? $style.loading : null]" :comments="newComment.list")

@@ -18,7 +18,6 @@
     <ul ref="dom_lists_list" class="scroll" :class="[$style.listsContent, { [$style.sortable]: isModDown }]">
       <li
         class="default-list" :class="[$style.listsItem, {[$style.active]: defaultList.id == listId}, {[$style.clicked]: rightClickItemIndex == -2}, {[$style.fetching]: fetchingListStatus[defaultList.id]}]"
-        :aria-label="$t(defaultList.name)" :aria-selected="defaultList.id == listId"
         @contextmenu="handleListsItemRigthClick($event, -2)" @click="handleListToggle(defaultList.id)"
       >
         <!-- <div v-if="defaultList.id == listId" :class="$style.activeIcon">
@@ -26,37 +25,36 @@
             <use xlink:href="#icon-right" />
           </svg>
         </div> -->
-        <span :class="$style.listsLabel">
+        <button type="button" class="plain-button" :aria-current="defaultList.id == listId ? 'page' : undefined" :class="$style.listsLabel">
           <transition name="list-active">
             <svg-icon v-if="defaultList.id == listId" name="angle-right-solid" :class="$style.activeIcon" />
           </transition>
           {{ $t(defaultList.name) }}
-        </span>
+        </button>
       </li>
       <li
         class="default-list" :class="[$style.listsItem, {[$style.active]: loveList.id == listId}, {[$style.clicked]: rightClickItemIndex == -1}, {[$style.fetching]: fetchingListStatus[loveList.id]}]"
-        :aria-label="$t(loveList.name)" :aria-selected="loveList.id == listId"
         @contextmenu="handleListsItemRigthClick($event, -1)" @click="handleListToggle(loveList.id)"
       >
-        <span :class="$style.listsLabel">
+        <button type="button" class="plain-button" :aria-current="loveList.id == listId ? 'page' : undefined" :class="$style.listsLabel">
           <transition name="list-active">
             <svg-icon v-if="loveList.id == listId" name="angle-right-solid" :class="$style.activeIcon" />
           </transition>
           {{ $t(loveList.name) }}
-        </span>
+        </button>
       </li>
       <li
         v-for="(item, index) in userLists"
         :key="item.id" class="user-list"
         :class="[$style.listsItem, {[$style.active]: item.id == listId}, {[$style.clicked]: rightClickItemIndex == index}, {[$style.fetching]: fetchingListStatus[item.id]}]"
-        :data-index="index" :aria-label="item.name" :aria-selected="defaultList.id == listId" @contextmenu="handleListsItemRigthClick($event, index)"
+        :data-index="index" @contextmenu="handleListsItemRigthClick($event, index)"
       >
-        <span :class="$style.listsLabel" @click="handleListToggle(item.id, index + 2)">
+        <button type="button" class="plain-button" :aria-current="item.id == listId ? 'page' : undefined" :class="$style.listsLabel" @click="handleListToggle(item.id, index + 2)">
           <transition name="list-active">
             <svg-icon v-if="item.id == listId" name="angle-right-solid" :class="$style.activeIcon" />
           </transition>
           {{ item.name }}
-        </span>
+        </button>
         <base-input
           :class="$style.listsInput" type="text" :value="item.name"
           :placeholder="item.name" @keyup.enter="handleSaveListName(index, $event)" @blur="handleSaveListName(index, $event)"
@@ -368,6 +366,7 @@ export default {
   vertical-align: -0.05em;
 }
 .listsLabel {
+  width: 100%;
   display: block;
   height: @lists-item-height;
   padding: 0 10px;

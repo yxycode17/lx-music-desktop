@@ -2,19 +2,19 @@
   <transition enter-active-class="animated-fast fadeIn" leave-active-class="animated-fast fadeOut">
     <div v-show="props.visible" :class="$style.noitem">
       <div v-if="appSetting['search.isShowHotSearch'] || (appSetting['search.isShowHistorySearch'] && historyList.length)" class="scroll" :class="$style.noitemListContainer">
-        <dl v-if="appSetting['search.isShowHotSearch']" :class="[$style.noitemList, $style.noitemHotSearchList]">
-          <dt :class="$style.noitemListTitle">{{ $t('search__hot_search') }}</dt>
-          <dd v-for="(item, index) in hotSearchList" :key="index" :class="$style.noitemListItem" @click="handleSearch(item)">{{ item }}</dd>
-        </dl>
-        <dl v-if="appSetting['search.isShowHistorySearch'] && historyList.length" :class="$style.noitemList">
-          <dt :class="$style.noitemListTitle">
-            <span>{{ $t('history_search') }}</span><span :class="$style.historyClearBtn" :aria-label="$t('history_clear')" @click="clearHistoryList">
-              <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 512 512" space="preserve">
+        <div v-if="appSetting['search.isShowHotSearch']" :class="[$style.noitemList, $style.noitemHotSearchList]">
+          <h2 :class="$style.noitemListTitle">{{ $t('search__hot_search') }}</h2>
+          <button v-for="(item, index) in hotSearchList" :key="index" :class="$style.noitemListItem" type="button" @click="handleSearch(item)">{{ item }}</button>
+        </div>
+        <div v-if="appSetting['search.isShowHistorySearch'] && historyList.length" :class="$style.noitemList">
+          <h2 :class="$style.noitemListTitle">
+            <span>{{ $t('history_search') }}</span><button type="button" :class="$style.historyClearBtn" :aria-label="$t('history_clear')" @click="clearHistoryList">
+              <svg aria-hidden="true" version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 512 512" space="preserve">
                 <use xlink:href="#icon-eraser" />
-              </svg></span>
-          </dt>
-          <dd v-for="(item, index) in historyList" :key="index + item" :class="$style.noitemListItem" :aria-label="$t('history_remove')" @contextmenu="removeHistoryWord(index)" @click="handleSearch(item)">{{ item }}</dd>
-        </dl>
+              </svg></button>
+          </h2>
+          <button v-for="(item, index) in historyList" :key="index + item" :class="$style.noitemListItem" type="button" @contextmenu="removeHistoryWord(index)" @keydown.delete.stop.prevent="removeHistoryWord(index)" @click="handleSearch(item)">{{ item }}</button>
+        </div>
       </div>
       <div v-else :class="$style.noitem_label">
         <p>{{ $t('search__welcome') }}</p>
@@ -79,6 +79,15 @@ const handleSearch = (text) => {
 <style lang="less" module>
 @import '@renderer/assets/styles/layout.less';
 
+.noitem button.historyClearBtn {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
 .noitem {
   position: absolute;
   top: 0;
@@ -110,6 +119,8 @@ const handleSearch = (text) => {
   font-size: 14px;
 }
 .noitemListItem {
+  border: none;
+  vertical-align: middle;
   display: inline-block;
   margin: 3px 5px;
   background-color: var(--color-button-background);

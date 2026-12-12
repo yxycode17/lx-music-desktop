@@ -1,44 +1,43 @@
 <template>
   <div :class="$style.container">
     <div :class="[$style.search, {[$style.active]: focus}, {[$style.big]: big}, {[$style.small]: small}]">
-      <div :class="$style.form">
+      <div role="search" :aria-label="$t('search')" :class="$style.form">
         <input
           ref="dom_input"
           v-model.trim="text"
-          :placeholder="placeholder"
+          role="combobox" aria-autocomplete="list" aria-controls="search-tips"
+          :aria-label="$t('search')" :aria-expanded="expanded"
+          :aria-activedescendant="expanded && selectIndex >= 0 ? 'search-tip-' + selectIndex : undefined"
+          :placeholder="placeholder || $t('search')"
           @focus="handleFocus"
           @blur="handleBlur"
           @input="$emit('update:modelValue', text)"
           @change="sendEvent('change')"
-          @keyup.enter="handleSearch"
-          @keydown.arrow-down.arrow-up.prevent
-          @keyup.arrow-down.prevent="handleKeyDown"
-          @keyup.arrow-up.prevent="handleKeyUp"
+          @keydown="onKey"
           @contextmenu="handleContextMenu"
         >
         <transition enter-active-class="animated zoomIn" leave-active-class="animated zoomOut">
-          <button v-show="text" type="button" @click="handleClearList">
-            <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 24 24" space="preserve">
+          <button v-show="text" type="button" :aria-label="$t('search_clear')" @click="handleClearList">
+            <svg aria-hidden="true" version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 24 24" space="preserve">
               <use xlink:href="#icon-window-close" />
             </svg>
           </button>
         </transition>
-        <button type="button" @click="handleSearch">
+        <button type="button" :aria-label="$t('search')" @click="handleSearch">
           <slot>
-            <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 30.239 30.239" space="preserve">
+            <svg aria-hidden="true" version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 30.239 30.239" space="preserve">
               <use xlink:href="#icon-search" />
             </svg>
           </slot>
         </button>
       </div>
-      <div v-if="list" :class="$style.list" :style="listStyle">
-        <ul ref="dom_list" @mouseleave="selectIndex = -1">
+      <div v-show="expanded" :class="$style.list">
+        <ul id="search-tips" ref="dom_list" role="listbox" :aria-label="$t('search_tips')" @mousedown.prevent>
           <li
             v-for="(item, index) in list"
-            :key="item"
+            :id="'search-tip-' + index" :key="index" role="option" :aria-selected="selectIndex === index"
             :class="{[$style.select]: selectIndex === index }"
-            @mouseenter="selectIndex = index"
-            @click="handleTemplistClick(index)"
+            @click="sendEvent('listClick', index)"
           >
             <span>{{ item }}</span>
           </li>
@@ -57,7 +56,7 @@ export default {
   props: {
     placeholder: {
       type: String,
-      default: 'Search for something...',
+      default: '',
     },
     list: {
       type: Array,
@@ -85,28 +84,25 @@ export default {
   emits: ['update:modelValue', 'event'],
   data() {
     return {
-      isShow: false,
-      text: '',
+      text: this.modelValue,
       selectIndex: -1,
       focus: false,
-      listStyle: {
-        height: 0,
-      },
     }
   },
+  computed: {
+    expanded() {
+      return this.visibleList && this.list.length > 0
+    },
+  },
   watch: {
-    list(n) {
-      if (!this.visibleList) return
-      if (this.selectIndex > -1) this.selectIndex = -1
-      this.$nextTick(() => {
-        this.listStyle.height = this.$refs.dom_list.scrollHeight + 'px'
-      })
+    list() {
+      this.selectIndex = -1
     },
     modelValue(n) {
       this.text = n
     },
-    visibleList(n) {
-      n ? this.showList() : this.hideList()
+    visibleList(open) {
+      if (!open) this.selectIndex = -1
     },
   },
   mounted() {
@@ -126,58 +122,49 @@ export default {
     handleFocusInput() {
       this.$refs.dom_input.focus()
     },
-    handleTemplistClick(index) {
-      console.log(index)
-      this.sendEvent('listClick', index)
-    },
     handleFocus() {
       this.focus = true
       this.sendEvent('focus')
     },
     handleBlur() {
-      setTimeout(() => {
-        this.focus = false
-        this.sendEvent('blur')
-      }, 80)
+      this.focus = false
+      this.sendEvent('blur')
     },
     handleSearch() {
-      this.hideList()
-      if (this.selectIndex < 0) {
-        this.sendEvent('submit')
-        return
+      if (this.expanded && this.selectIndex >= 0) this.sendEvent('listClick', this.selectIndex)
+      else this.sendEvent('submit')
+    },
+    onKey(event) {
+      if (event.isComposing || event.keyCode == 229 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+      switch (event.key) {
+        case 'Escape':
+          if (!this.expanded) return
+          this.sendEvent('dismiss')
+          break
+        case 'Enter':
+          this.handleSearch()
+          break
+        case 'ArrowUp':
+        case 'ArrowDown': {
+          if (!this.list.length) return
+          if (!this.visibleList) this.sendEvent('open')
+          const count = this.list.length
+          this.selectIndex = event.key == 'ArrowDown'
+            ? (this.selectIndex + 1) % count
+            : (this.selectIndex <= 0 ? count : this.selectIndex) - 1
+          void this.$nextTick(() => this.$refs.dom_list.children[this.selectIndex]?.scrollIntoView({ block: 'nearest' }))
+          break
+        }
+        default: return
       }
-      this.sendEvent('listClick', this.selectIndex)
-    },
-    showList() {
-      this.isShow = true
-      this.listStyle.height = this.$refs.dom_list.scrollHeight + 'px'
-    },
-    hideList() {
-      this.isShow = false
-      this.listStyle.height = 0
-      this.$nextTick(() => {
-        this.selectIndex = -1
-      })
+      event.preventDefault()
+      event.stopPropagation()
     },
     sendEvent(action, data) {
       this.$emit('event', {
         action,
         data,
       })
-    },
-    handleKeyDown() {
-      if (this.list.length) {
-        this.selectIndex = this.selectIndex + 1 < this.list.length ? this.selectIndex + 1 : 0
-      } else if (this.selectIndex > -1) {
-        this.selectIndex = -1
-      }
-    },
-    handleKeyUp() {
-      if (this.list.length) {
-        this.selectIndex = this.selectIndex - 1 < -1 ? this.list.length - 1 : this.selectIndex - 1
-      } else if (this.selectIndex > -1) {
-        this.selectIndex = -1
-      }
     },
     handleContextMenu() {
       let str = clipboardReadText()
@@ -189,6 +176,7 @@ export default {
       this.$emit('update:modelValue', this.text)
     },
     handleClearList() {
+      this.handleFocusInput()
       this.text = ''
       this.$emit('update:modelValue', this.text)
       this.sendEvent('submit')
@@ -282,12 +270,17 @@ export default {
     }
   }
   .list {
+    position: absolute;
+    top: 100%;
+    width: 100%;
+    z-index: 10;
+    border-radius: 0 0 @form-radius @form-radius;
+    background: var(--color-content-background);
+    box-shadow: 0 3px 5px rgba(0,0,0,.2);
     // background-color: @color-search-form-background;
     font-size: 13px;
-    transition: .3s ease;
-    height: 0;
-    transition-property: height;
-    overflow: hidden;
+    max-height: 50vh;
+    overflow-y: auto;
     li {
       cursor: pointer;
       padding: 8px 5px;
@@ -297,7 +290,7 @@ export default {
         .mixin-ellipsis-2();
       }
 
-      &.select {
+      &:hover, &.select {
         background-color: var(--color-primary-dark-100-alpha-700);
       }
       &:last-child {

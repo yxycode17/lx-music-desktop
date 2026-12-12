@@ -1,6 +1,6 @@
 <template>
-  <Modal :show="visible" :close-btn="false" :teleport="teleport" @close="handleCancel" @after-leave="afterLeave">
-    <main class="scroll" :class="[$style.main, { 'select': selection }]">{{ message }}</main>
+  <Modal :show="visible" :dialog-title="message" :close-btn="false" escape-close :teleport="teleport" @close="handleCancel" @after-leave="afterLeave">
+    <div class="scroll" :class="[$style.main, { 'select': selection }]">{{ message }}</div>
     <footer :class="$style.footer">
       <Btn v-if="showCancel" :class="$style.btn" @click="handleCancel">{{ cancelBtnText }}</Btn>
       <Btn :class="$style.btn" @click="handleComfirm">{{ confirmBtnText }}</Btn>

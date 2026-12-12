@@ -19,7 +19,13 @@ const handleEvent = (type: KeyActionType, event: LX.KeyEvent, keys: Keys, isEdit
     if (index > -1) keys.splice(index, 1, 'mod')
     if (eventKey == 'Control') eventKey = 'mod'
   }
-  let key = keys.join('+')
+  // 旧版 macOS 把 Option 组合产生的字符直接存进了快捷键。
+  if (isMac && event.altKey && /^Key[A-Z]$/.test(event.code)) {
+    const bindings = window.lx.appHotKeyConfig.local.keys
+    const legacy = event.key.toLowerCase()
+    if (!bindings[keys.join('+')] && bindings[[...keys.slice(0, -1), legacy].join('+')]) keys[keys.length - 1] = legacy
+  }
+  const key = keys.join('+')
 
   switch (type) {
     case 'down':
@@ -59,30 +65,30 @@ const assertStopCallback = (element: HTMLElement) => {
   }
 }
 
+export const mainKeyName = (event: KeyboardEvent) => {
+  if (event.key == ' ') return 'space'
+  if (event.code.startsWith('Numpad')) return event.code.replace(/^Numpad(\w{1,3})\w*$/i, 'num$1').toLowerCase()
+  if (isMac && event.altKey && /^Key[A-Z]$/.test(event.code)) return event.code.slice(3).toLowerCase()
+  return event.key.toLowerCase()
+}
+
+// 让系统处理焦点导航和辅助功能组合键，保留原生按钮的激活行为。
+const nativeKey = (event: LX.KeyEvent) => {
+  if (event.key == 'Tab' || event.isComposing || (isMac && event.ctrlKey && event.altKey)) return true
+  if (event.ctrlKey || event.metaKey || event.altKey) return false
+  return ['Enter', ' '].includes(event.key) && (event.target as HTMLElement)?.matches('button, a, input, select')
+}
+
 const handleKeyDown = (event: LX.KeyEvent) => {
-  // if (assertStopCallback(event.target)) return
-  // event.preventDefault()
-  let keys = eventModifiers(event)
-  switch (event.key) {
-    case 'Control':
-    case 'Alt':
-    case 'Meta':
-    case 'Shift':
-      break
-    case ' ':
-      keys.push('space')
-      break
-    default:
-      keys.push((event.code.includes('Numpad') ? event.code.replace(/^Numpad(\w{1,3})\w*$/i, 'num$1') : event.key).toLowerCase())
-      break
-  }
+  if (nativeKey(event)) return
+  const keys = eventModifiers(event)
+  if (!['Control', 'Alt', 'Meta', 'Shift'].includes(event.key)) keys.push(mainKeyName(event))
   handleEvent('down', event, keys, event.target ? assertStopCallback(event.target as HTMLElement) : false)
 }
 
 const handleKeyUp = (event: LX.KeyEvent) => {
-  // if (assertStopCallback(event.target)) return
-  event.preventDefault()
-  let keys = eventModifiers(event)
+  if (nativeKey(event)) return
+  const keys = eventModifiers(event)
   switch (event.key) {
     case 'Control':
       keys.push('ctrl')
@@ -91,7 +97,7 @@ const handleKeyUp = (event: LX.KeyEvent) => {
       keys.push('space')
       break
     default:
-      keys.push((event.code.includes('Numpad') ? event.code.replace(/^Numpad(\w{1,3})\w*$/i, 'num$1') : event.key).toLowerCase())
+      keys.push(mainKeyName(event))
       break
   }
   handleEvent('up', event, keys, event.target ? assertStopCallback(event.target as HTMLElement) : false)

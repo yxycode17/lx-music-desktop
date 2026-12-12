@@ -1,19 +1,27 @@
 <template>
   <div ref="dom_btn" :class="$style.content" @click="handleShowPopup" @mouseenter="handlMsEnter" @mouseleave="handlMsLeave">
-    <slot />
-    <base-popup v-model:visible="visible" :btn-el="dom_btn" @mouseenter="handlMsEnter" @mouseleave="handlMsLeave">
+    <slot :expanded="visible" />
+    <base-popup ref="popup" v-model:visible="visible" :btn-el="dom_btn" @mouseenter="handlMsEnter" @mouseleave="handlMsLeave">
       <slot name="content" />
     </base-popup>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from '@common/utils/vueTools'
+import { ref, nextTick } from '@common/utils/vueTools'
 
 const visible = ref(false)
 const dom_btn = ref<HTMLElement | null>(null)
 
+const popup = ref<{ focusFirst: () => void, closePopup: () => void }>()
 const handleShowPopup = (evt: MouseEvent) => {
+  if (evt.detail == 0) {
+    evt.stopPropagation()
+    if (timeout) clearTimeout(timeout)
+    visible.value = true
+    void nextTick(() => popup.value?.focusFirst())
+    return
+  }
   if (visible.value) {
     evt.stopPropagation()
     handlMsLeave()
@@ -49,7 +57,7 @@ const handlMsLeave = () => {
 
 defineExpose({
   hide() {
-    visible.value = false
+    popup.value?.closePopup()
   },
 })
 

@@ -1,13 +1,15 @@
 <template>
   <div :class="$style.content" @click="handleShowPopup" @mouseenter="handlMsEnter" @mouseleave="handlMsLeave">
     <div ref="dom_btn" :class="$style.timeContent">
-      <span>{{ nowPlayTimeStr }}</span>
-      <span style="margin: 0 1px;">/</span>
-      <span>{{ maxPlayTimeStr }}</span>
+      <button type="button" class="plain-button" :aria-label="$t('player_progress')" :aria-expanded="visible" @click.stop="openProgress">
+        <span>{{ nowPlayTimeStr }}</span>
+        <span style="margin: 0 1px;">/</span>
+        <span>{{ maxPlayTimeStr }}</span>
+      </button>
       <div :class="$style.progress">
         <div :class="[$style.progressBar, {[$style.barTransition]: isActiveTransition}]" :style="{ transform: `scaleX(${progress || 0})` }" @transitionend="handleTransitionEnd" />
       </div>
-      <base-popup v-model:visible="visible" :btn-el="dom_btn" @mouseenter="handlMsEnter" @mouseleave="handlMsLeave" @transitionend="handleTranEnd">
+      <base-popup ref="popup" v-model:visible="visible" :btn-el="dom_btn" @mouseenter="handlMsEnter" @mouseleave="handlMsLeave" @transitionend="handleTranEnd">
         <div :class="$style.popupProgress">
           <common-progress-bar v-if="visibleProgress" :progress="progress" :handle-transition-end="handleTransitionEnd" :is-active-transition="isActiveTransition" />
         </div>
@@ -17,12 +19,13 @@
 </template>
 
 <script>
-import { ref } from '@common/utils/vueTools'
+import { ref, nextTick } from '@common/utils/vueTools'
 import usePlayProgress from '@renderer/utils/compositions/usePlayProgress'
 import { isShowPlayerDetail } from '@renderer/store/player/state'
 
 export default {
   setup() {
+    const popup = ref(null)
     const visible = ref(false)
     const visibleProgress = ref(false)
     const dom_btn = ref(null)
@@ -77,6 +80,12 @@ export default {
     // })
 
     return {
+      popup,
+      openProgress() {
+        if (timeout) clearTimeout(timeout)
+        visible.value = visibleProgress.value = true
+        void nextTick(() => popup.value?.focusFirst())
+      },
       visible,
       visibleProgress,
       dom_btn,

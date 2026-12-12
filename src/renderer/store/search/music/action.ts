@@ -1,7 +1,7 @@
 import { markRaw } from '@common/utils/vueTools'
 import music from '@renderer/utils/musicSdk'
 import { deduplicationList, toNewMusicInfo } from '@renderer/utils'
-import { sortInsert, similar } from '@common/utils/common'
+import { similar } from '@common/utils/common'
 
 import { sources, maxPages, listInfos } from './state'
 
@@ -14,23 +14,34 @@ interface SearchResult {
 }
 
 
-/**
- * 按搜索关键词重新排序列表
- * @param list 歌曲列表
- * @param keyword 搜索关键词
- * @returns 排序后的列表
- */
-const handleSortList = (list: LX.Music.MusicInfo[], keyword: string) => {
-  let arr: any[] = []
-  for (const item of list) {
-    sortInsert(arr, {
-      num: similar(keyword, `${item.name} ${item.singer}`),
-      data: item,
-    })
+const normalize = (text: string) => text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
+
+// 歌手名本身可能包含空格，按结果中的完整歌手名识别两种输入顺序。
+const matchRank = (query: string, name: string, singer: string) => {
+  if (query == name) return 4
+  let fragment = ''
+  if (singer && query.startsWith(singer + ' ')) fragment = query.slice(singer.length + 1)
+  else if (singer && query.endsWith(' ' + singer)) fragment = query.slice(0, -singer.length - 1)
+  if (fragment) {
+    if (name == fragment) return 4
+    if (name.startsWith(fragment)) return 3
+    if (name.includes(fragment)) return 2
   }
-  return arr.map(item => item.data).reverse()
+  return name.startsWith(query) || singer == query ? 1 : 0
 }
 
+const handleSortList = (list: LX.Music.MusicInfo[], keyword: string) => {
+  const query = normalize(keyword)
+  return list.map(item => {
+    const name = normalize(item.name)
+    const singer = normalize(item.singer)
+    return {
+      item,
+      rank: matchRank(query, name, singer),
+      score: similar(query, `${name} ${singer}`),
+    }
+  }).sort((a, b) => b.rank - a.rank || b.score - a.score).map(entry => entry.item)
+}
 
 const setLists = (results: SearchResult[], page: number, text: string): LX.Music.MusicInfo[] => {
   let pages = []

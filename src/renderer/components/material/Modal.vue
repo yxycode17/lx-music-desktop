@@ -1,23 +1,26 @@
 <template>
   <teleport :to="teleport">
-    <div v-if="showModal" ref="dom_container" :class="$style.container">
+    <dialog
+      v-if="showModal" ref="dom_container" :class="$style.container" aria-modal="true" :aria-label="dialogTitle"
+      @cancel.prevent="(closeBtn || bgClose || escapeClose) && close()" @keydown.stop="handleKeyDown" @keyup.stop
+    >
       <transition enter-active-class="animated fadeIn" leave-active-class="animated fadeOut">
-        <div v-show="showContent" :class="[$style.modal, {[$style.filter]: filter}]" @click="bgClose && close()">
+        <div v-show="showContent" :class="$style.modal" @click="bgClose && close()">
           <transition :enter-active-class="inClass" :leave-active-class="outClass" @after-enter="$emit('after-enter', $event)" @after-leave="handleAfterLeave">
-            <div v-show="showContent" :class="$style.content" :style="contentStyle" @click.stop>
-              <header :class="$style.header">
-                <button v-if="closeBtn" type="button" @click="close">
-                  <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 212.982 212.982" space="preserve">
+            <div v-show="showContent" ref="panel" :class="$style.content" :style="contentStyle" @click.stop>
+              <div :class="$style.header">
+                <button v-if="closeBtn" type="button" :aria-label="$t('btn_close')" @click="close">
+                  <svg aria-hidden="true" version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 212.982 212.982" space="preserve">
                     <use xlink:href="#icon-delete" />
                   </svg>
                 </button>
-              </header>
+              </div>
               <slot />
             </div>
           </transition>
         </div>
       </transition>
-    </div>
+    </dialog>
   </teleport>
 </template>
 
@@ -26,9 +29,14 @@ import { getRandom } from '@common/utils/common'
 import { nextTick } from '@common/utils/vueTools'
 import { appSetting } from '@renderer/store/setting'
 
-let modalCount = 0
+let headingId = 0
 export default {
   props: {
+    dialogTitle: {
+      type: String,
+      default: undefined,
+    },
+    escapeClose: Boolean,
     show: {
       type: Boolean,
       default: false,
@@ -143,8 +151,6 @@ export default {
       outClass: 'animated slideOutRight',
       showModal: false,
       showContent: false,
-      modalCount: false,
-      isAddedClass: false,
       // ai: 0,
     }
   },
@@ -158,9 +164,6 @@ export default {
         maxHeight: this.maxHeight,
       }
     },
-    filter() {
-      return this.teleport == '#root' || this.modalCount > 1
-    },
   },
   watch: {
     show(val) {
@@ -172,35 +175,43 @@ export default {
     this.setRandomAnimation()
   },
   beforeUnmount() {
-    this.removeClass()
+    this.$refs.dom_container?.close()
   },
   methods: {
-    handleShowChange(val) {
-      if (val) {
-        // const dom = document.getElementById(this.teleport)
-        // if (dom) {
-        //   // dom.t
-        // }
-        this.setRandomAnimation()
-        this.modalCount = ++modalCount
-        this.showModal = true
-        void nextTick(() => {
-          const node = this.$refs.dom_container.parentNode
-          if (!node.classList.contains('show-modal')) {
-            node.classList.add('show-modal')
-            this.isAddedClass = true
-          }
-          this.showContent = true
-        })
-      } else {
-        if (modalCount > 0) this.modalCount = --modalCount
-        this.removeClass()
-        this.showContent = false
-      }
+    handleKeyDown(event) {
+      if (event.key != 'Tab' || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return
+      const dialog = event.currentTarget
+      const controls = Array.from(dialog.querySelectorAll('button, input, select, textarea, a[href], [tabindex], [contenteditable]'))
+        .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert]') && el.checkVisibility({ visibilityProperty: true }))
+      const first = controls[0]
+      const last = controls.at(-1)
+      if (event.target != dialog && event.target != (event.shiftKey ? first : last)) return
+      event.preventDefault()
+      const target = event.shiftKey ? last : first
+      target?.focus()
     },
-    removeClass() {
-      if (!this.isAddedClass) return
-      this.$refs.dom_container?.parentNode.classList.remove('show-modal')
+    async handleShowChange(val) {
+      if (!val) {
+        if (!this.showContent) this.showModal = false
+        this.showContent = false
+        return
+      }
+      this.setRandomAnimation()
+      this.showModal = true
+      await nextTick()
+      if (!this.show) return
+      this.showContent = true
+      await nextTick()
+      const dialog = this.$refs.dom_container
+      if (!this.show || !dialog || dialog.open) return
+      if (!this.dialogTitle) {
+        const heading = this.$refs.panel.querySelector('h1, h2')
+        if (heading) {
+          heading.id ||= `modal-title-${++headingId}`
+          dialog.setAttribute('aria-labelledby', heading.id)
+        }
+      }
+      dialog.showModal()
     },
     setRandomAnimation() {
       if (appSetting['common.randomAnimate']) {
@@ -218,8 +229,10 @@ export default {
       this.$emit('close')
     },
     handleAfterLeave(event) {
-      this.$emit('after-leave', event)
+      if (this.show) return
+      this.$refs.dom_container?.close()
       this.showModal = false
+      this.$emit('after-leave', event)
     },
   },
 }
@@ -230,47 +243,35 @@ export default {
 @import '@renderer/assets/styles/layout.less';
 
 .container {
-  position: absolute;
-  top: 0;
-  left: 0;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
   width: 100%;
   height: 100%;
-  z-index: 99;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+  -webkit-app-region: no-drag;
+
+  &::backdrop {
+    background: rgba(0, 0, 0, .32);
+  }
 }
 
 .modal {
   width: 100%;
   height: 100%;
-  // background-color: rgba(0, 0, 0, .2);
-  // background-color: rgba(255, 255, 255, .6);
-  // background-color: var(--color-primary-light-600-alpha-900);
-  // backdrop-filter: blur(4px);
-  // backdrop-filter: grayscale(70%);
   display: grid;
-  align-items: center;
-  justify-items: center;
-  // will-change: transform;
-
-  &.filter {
-    backdrop-filter: grayscale(70%);
-  }
-
-  // &:before {
-  //   .mixin-after();
-  //   position: absolute;
-  //   left: 0;
-  //   top: 0;
-  //   width: 100%;
-  //   height: 100%;
-  //   background-color: var(--color-000);
-  //   opacity: .6;
-  // }
+  place-items: center;
 }
 
 .content {
-  position: relative;
-  border-radius: 4px;
-  box-shadow: 0 0 4px rgba(0, 0, 0, .25);
+  border-radius: 8px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .3);
   overflow: hidden;
   // max-height: 80%;
   // max-width: 76%;

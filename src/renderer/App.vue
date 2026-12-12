@@ -1,11 +1,12 @@
 <template>
   <div id="container" class="view-container">
-    <layout-aside id="left" />
-    <div id="right">
+    <layout-aside id="left" :inert="isShowPlayerDetail || undefined" />
+    <div id="right" :inert="isShowPlayerDetail || undefined">
       <layout-toolbar id="toolbar" />
       <layout-view id="view" />
-      <layout-play-bar id="player" />
+      <layout-play-bar id="player" role="region" :aria-label="$t('player_region')" />
     </div>
+    <span class="sr-only" role="alert" aria-atomic="true">{{ importantError }}</span>
     <layout-icons />
     <layout-change-log-modal />
     <layout-update-modal />
@@ -17,12 +18,22 @@
 </template>
 
 <script setup>
-import { onMounted } from '@common/utils/vueTools'
+import { importantError } from '@renderer/store/announcement'
+import { isShowPlayerDetail } from '@renderer/store/player/state'
+import { onMounted, watch, nextTick } from '@common/utils/vueTools'
 // import BubbleCursor from '@common/utils/effects/cursor-effects/bubbleCursor'
 // import '@common/utils/effects/snow.min'
 import useApp from '@renderer/core/useApp'
 
 useApp()
+
+let playerTrigger
+watch(isShowPlayerDetail, open => {
+  if (open) {
+    playerTrigger = document.activeElement
+    void nextTick(() => document.querySelector('#player-detail button')?.focus())
+  } else void nextTick(() => playerTrigger?.focus())
+})
 
 onMounted(() => {
   document.getElementById('root').style.display = 'block'
@@ -160,12 +171,5 @@ body {
 .view-container {
   transition: opacity @transition-normal;
 }
-#root.show-modal > .view-container {
-  opacity: .9;
-}
-#view.show-modal > .view-container {
-  opacity: .2;
-}
-
 </style>
 

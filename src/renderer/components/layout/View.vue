@@ -1,11 +1,11 @@
 <template>
-  <div :class="$style.view">
+  <main :class="$style.view">
     <router-view v-slot="{ Component }">
       <!-- <transition enter-active-class="animated-fast fadeIn" leave-active-class="animated-fast fadeOut"> -->
       <component :is="Component" class="view-container" />
       <!-- </transition> -->
     </router-view>
-  </div>
+  </main>
 </template>
 
 <style lang="less" module>

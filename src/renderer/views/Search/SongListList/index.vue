@@ -1,11 +1,12 @@
 <template>
-  <div :class="$style.container">
-    <SongList ref="listRef" :list-info="listInfo" :visible-source="sourceId == 'all'" @toggle-page="togglePage" />
+  <div ref="results" :class="$style.container">
+    <span class="sr-only" role="status" aria-atomic="true">{{ listInfo.noItemLabel ? (listInfo.noItemLabel == $t('list__loading') ? '' : listInfo.noItemLabel) : (listInfo.list.length ? $t('search_count', { count: listInfo.list.length }) : '') }}</span>
+    <SongList ref="listRef" search-table :list-info="listInfo" :visible-source="sourceId == 'all'" @toggle-page="togglePage" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { watch } from '@common/utils/vueTools'
+import { useResults } from '../useResults'
 import { searchText } from '@renderer/store/search/state'
 import { useRouter, useRoute } from '@common/utils/vueRouter'
 import useList, { type SearchSource } from './useList'
@@ -26,18 +27,7 @@ const {
   search,
 } = useList()
 
-watch(() => [props.sourceId, props.page], ([sourceId, page]) => {
-  setTimeout(() => {
-    search(searchText.value, sourceId as SearchSource, page as number || 1)
-  })
-})
-watch(searchText, (searchText) => {
-  setTimeout(() => {
-    search(searchText, props.sourceId, props.page)
-  })
-}, {
-  immediate: true,
-})
+const results = useResults(() => listInfo.value.list, () => { search(searchText.value, props.sourceId, props.page || 1) }, props)
 
 const togglePage = (page: number) => {
   void router.replace({

@@ -12,7 +12,7 @@ dd(:aria-label="$t('setting__download_path_title')")
   div
     .p
       | {{ $t('setting__download_path_label') }}
-      span.auto-hidden.hover(:class="$style.savePath" :aria-label="$t('setting__download_path_open_label')" @click="openDirInExplorer(appSetting['download.savePath'])") {{ appSetting['download.savePath'] }}
+      button.plain-button.auto-hidden.hover(type="button" :class="$style.savePath" :aria-label="$t('setting__download_path_open_label') + ' ' + appSetting['download.savePath']" @click="openDirInExplorer(appSetting['download.savePath'])") {{ appSetting['download.savePath'] }}
     .p
       base-btn.btn(min @click="handleChangeSavePath") {{ $t('setting__download_path_change_btn') }}
 
@@ -22,7 +22,7 @@ dd
     svg-icon(class="help-icon" name="help-circle-outline" :aria-label="$t('setting__download_max_num_tooltip')")
   div
     p
-      base-selection.gap-left(:class="$style.selectWidth" :model-value="appSetting['download.maxDownloadNum']" :list="maxNums" item-key="id" item-name="id" @change="handleUpdateMaxNum")
+      base-selection.gap-left(:aria-label="$t('setting__download_max_num')" :class="$style.selectWidth" :model-value="appSetting['download.maxDownloadNum']" :list="maxNums" item-key="id" item-name="id" @change="handleUpdateMaxNum")
 
 dd
   h3#download_use_other_source

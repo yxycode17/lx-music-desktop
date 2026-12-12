@@ -1,18 +1,19 @@
 <template>
   <div :class="$style.main">
-    <div class="scroll" :class="$style.toc">
-      <ul :class="$style.tocList" role="toolbar">
+    <nav class="scroll" :aria-label="$t('setting')" :class="$style.toc">
+      <ul :class="$style.tocList" role="presentation">
         <li v-for="h2 in tocList" :key="h2.id" :class="$style.tocListItem" role="presentation">
-          <h2
+          <button
+            type="button" class="plain-button"
             :class="[$style.tocH2, {[$style.active]: avtiveComponentName == h2.id }]"
-            role="tab" :aria-selected="avtiveComponentName == h2.id"
-            :aria-label="h2.title" ignore-tip @click="toggleTab(h2.id)"
+            :aria-current="avtiveComponentName == h2.id ? 'page' : undefined"
+            @click="toggleTab(h2.id)"
           >
             <transition name="list-active">
-              <svg-icon v-if="avtiveComponentName == h2.id" name="angle-right-solid" :class="$style.activeIcon" />
+              <svg-icon v-if="avtiveComponentName == h2.id" aria-hidden="true" name="angle-right-solid" :class="$style.activeIcon" />
             </transition>
             {{ h2.title }}
-          </h2>
+          </button>
           <!-- <ul v-if="h2.children.length" :class="$style.tocList">
             <li v-for="h3 in h2.children" :key="h3.id" :class="$style.tocSubListItem">
               <h3 :class="[$style.tocH3, toc.activeId == h3.id ? $style.active : null]" :aria-label="h3.title">
@@ -22,9 +23,9 @@
           </ul> -->
         </li>
       </ul>
-    </div>
+    </nav>
     <div ref="dom_content_ref" class="scroll" :class="$style.setting">
-      <dl>
+      <dl role="presentation">
         <component :is="avtiveComponentName" />
         <!-- <SettingBasic />
         <SettingPlay />
@@ -190,6 +191,8 @@ export default {
   overflow-y: scroll;
 }
 .tocH2 {
+  width: 100%;
+  text-align: left;
   line-height: 1.5;
   .mixin-ellipsis-1();
   font-size: 13px;
