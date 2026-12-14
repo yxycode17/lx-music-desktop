@@ -5,9 +5,6 @@ dd
     | 本软件完全免费，代码已开源。开源地址：
     a.hover.underline(href="https://github.com/lyswhut/lx-music-desktop#readme") https://github.com/lyswhut/lx-music-desktop
   .p.small
-    | 最新版下载地址：
-    a.hover.underline(href="https://github.com/lyswhut/lx-music-desktop/releases") GitHub Releases
-  .p.small
     | 软件的常见问题可转至：
     a.hover.underline(href="https://lyswhut.github.io/lx-music-doc/desktop/faq") 桌面版常见问题
   .p.small
